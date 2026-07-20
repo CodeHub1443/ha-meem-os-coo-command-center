@@ -741,16 +741,71 @@ function IsoCyl({ x, y, r, h, fill = "var(--color-surface-3)", side = "var(--col
   );
 }
 
-/* ---------- Ground plate ---------- */
+/* ---------- Ground plate + factory shell ---------- */
 function IsoFloor() {
   return (
-    <g opacity="0.75">
+    <g>
       <defs>
         <pattern id="isoGrid" width="30" height="30" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)">
           <path d="M 30 0 L 0 0 0 30" fill="none" stroke="var(--color-grid)" strokeWidth="0.6" />
         </pattern>
+        <linearGradient id="safetyStripe" x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor="var(--color-warn)" stopOpacity="0.55" />
+          <stop offset="1" stopColor="var(--color-warn)" stopOpacity="0.15" />
+        </linearGradient>
       </defs>
-      <rect x="-800" y="-100" width="1600" height="600" fill="url(#isoGrid)" />
+      {/* concrete slab */}
+      <rect x="-800" y="-100" width="1600" height="600" fill="url(#isoGrid)" opacity="0.7" />
+      {/* front safety walkway (yellow lane) */}
+      {(() => {
+        const a = iso(-320, 130, 0), b = iso(320, 130, 0), c = iso(320, 152, 0), d = iso(-320, 152, 0);
+        return <polygon points={`${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}`} fill="url(#safetyStripe)" opacity="0.85" />;
+      })()}
+      {(() => {
+        const a = iso(-320, 141, 0), b = iso(320, 141, 0);
+        return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-warn)" strokeWidth="0.8" strokeDasharray="10 8" opacity="0.7" />;
+      })()}
+      {/* overhead lighting rig */}
+      {(() => {
+        const a = iso(-320, -60, 90), b = iso(320, -60, 90);
+        return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-surface-3)" strokeWidth="3" opacity="0.9" />;
+      })()}
+      {Array.from({ length: 9 }).map((_, i) => {
+        const gx = -280 + i * 70;
+        const t = iso(gx, -60, 90), lamp = iso(gx, -60, 74);
+        return (
+          <g key={i}>
+            <line x1={t.x} y1={t.y} x2={lamp.x} y2={lamp.y} stroke="var(--color-surface-3)" strokeWidth="1" opacity="0.8" />
+            <ellipse cx={lamp.x} cy={lamp.y} rx="4" ry="1.6" fill="var(--color-warn)" opacity="0.85">
+              <animate attributeName="opacity" values="0.6;0.95;0.6" dur={`${3 + (i % 3) * 0.4}s`} repeatCount="indefinite" />
+            </ellipse>
+            <ellipse cx={lamp.x} cy={lamp.y + 1} rx="16" ry="4" fill="var(--color-warn)" opacity="0.07" />
+          </g>
+        );
+      })}
+      {/* structural columns with yellow guards */}
+      {[-260, -80, 100, 280].map((cx, i) => (
+        <g key={i}>
+          <IsoBox x={cx} y={-58} w={6} d={6} h={92} top="var(--color-surface-3)" left="var(--color-surface-2)" right="var(--color-surface)" opacity={0.85} />
+          <IsoBox x={cx - 1} y={-59} w={8} d={8} h={8} top="var(--color-warn)" opacity={0.7} />
+        </g>
+      ))}
+    </g>
+  );
+}
+
+/* ---------- Human operator (recognizable silhouette) ---------- */
+function Operator({ x, y, tone = "var(--color-flow)", sitting = false }: { x: number; y: number; tone?: string; sitting?: boolean }) {
+  const head = iso(x + 4, y + 4, sitting ? 22 : 28);
+  return (
+    <g>
+      {sitting && <IsoBox x={x} y={y} w={10} d={10} h={6} top="var(--color-surface-2)" />}
+      <IsoBox x={x + 1} y={y + 1} w={8} d={8} h={sitting ? 14 : 20}
+        top={tone}
+        left={`color-mix(in oklab, ${tone} 70%, black)`}
+        right={`color-mix(in oklab, ${tone} 80%, black)`}
+        opacity={0.95} />
+      <circle cx={head.x} cy={head.y} r="3" fill="color-mix(in oklab, var(--color-foreground) 45%, var(--color-surface-3))" stroke="var(--color-border)" strokeWidth="0.4" />
     </g>
   );
 }
