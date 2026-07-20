@@ -455,7 +455,7 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
               {Array.from({ length: 8 }).map((_, c) => (
                 <circle key={c} cx={c*20 + 6} cy="6" r="2.4"
                   fill={r === 2 && c > 3 ? "var(--color-warn)" : "var(--color-flow)"}
-                  opacity="0.9"
+                  opacity={r === 2 && c > 3 ? "0.75" : "0.9"}
                   className={r === 2 && c > 3 ? "" : "animate-pulse-soft"}
                   style={{ animationDelay: `${(r*8+c)*0.11}s` }}
                 />
