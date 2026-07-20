@@ -143,6 +143,8 @@ function CooCommandCenter() {
 
         <StageDetail stage={stage} />
 
+        <LiveProductionMonitoring />
+
         <section className="grid grid-cols-12 gap-6">
           <PriorityCenter />
           <BottleneckEngine />
@@ -163,6 +165,8 @@ function CooCommandCenter() {
 
         <Footer />
       </main>
+
+      <CooAiCopilot />
     </div>
   );
 }
