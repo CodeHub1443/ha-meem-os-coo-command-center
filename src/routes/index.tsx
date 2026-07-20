@@ -425,7 +425,7 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           {[0,1].map(i => (
             <g key={i} transform={`translate(${8 + i*50}, 40)`}>
               <rect width="44" height="30" rx="3" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-              <circle cx="8" cy="15" r="4" fill="var(--color-ai)" opacity="0.75" className="animate-pulse-soft" />
+              <circle cx="8" cy="15" r="4" fill="var(--color-ai)" opacity="0.75" />
               <path d="M 14 15 H 40" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow-fast" />
             </g>
           ))}
