@@ -337,14 +337,25 @@ const STAGE_HOTSPOTS: Record<StageKey, { x: number; y: number; label: string }> 
 
 function BuildingShell({ w, h, accent, crit }: { w: number; h: number; accent?: boolean; crit?: boolean }) {
   const stroke = crit ? "var(--color-crit)" : accent ? "var(--color-primary)" : "var(--color-border)";
+  const side = 10;
   return (
     <g>
+      {/* iso side face for depth */}
+      <path d={`M ${w} 0 L ${w + side} ${side} L ${w + side} ${h} L ${w} ${h} Z`} fill="var(--color-surface)" opacity="0.7" stroke="var(--color-border)" strokeWidth="0.5" />
+      {/* roof */}
       <path d={`M 0 10 L ${w*0.14} 0 L ${w} 0 L ${w - w*0.05} 10 Z`} fill="var(--color-surface-3)" stroke="var(--color-border)" strokeWidth="0.6" />
-      <rect x="0" y="10" width={w} height={h - 10} fill="var(--color-surface-2)" stroke={stroke} strokeWidth="0.8" opacity="0.95" />
-      <rect x="4" y={h - 6} width={w - 8} height="4" fill="var(--color-surface)" opacity="0.6" />
-      {(accent || crit) && (
-        <rect x="0" y="10" width={w} height={h-10} fill="none" stroke={stroke} strokeWidth="1.2" opacity="0.5" className="animate-pulse-soft" />
-      )}
+      {/* facade */}
+      <rect x="0" y="10" width={w} height={h - 10} fill="var(--color-surface-2)" stroke={stroke} strokeWidth={accent || crit ? 1 : 0.8} opacity="0.95" />
+      {/* louver windows */}
+      <g opacity="0.45">
+        {Array.from({ length: Math.max(3, Math.floor(w / 24)) }).map((_, i) => (
+          <line key={i} x1={10 + i * 22} y1={16} x2={10 + i * 22} y2={h - 12} stroke="var(--color-border)" strokeWidth="0.6" />
+        ))}
+      </g>
+      {/* baseboard */}
+      <rect x="0" y={h - 6} width={w} height="4" fill="var(--color-surface)" opacity="0.75" />
+      {/* contact shadow */}
+      <ellipse cx={w/2} cy={h + 5} rx={w * 0.55} ry="3" fill="var(--color-background)" opacity="0.55" />
     </g>
   );
 }
