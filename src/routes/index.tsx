@@ -531,22 +531,21 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           </circle>
         ))}
 
-        {/* Hotspots — spatial AI */}
+        {/* Hotspots — static markers, no glow */}
         {STAGES.map((s) => {
           const h = STAGE_HOTSPOTS[s.key];
           const active = s.key === activeStage;
           const color = s.health === "ok" ? "var(--color-ok)" : s.health === "warn" ? "var(--color-warn)" : "var(--color-crit)";
           return (
             <g key={s.key} style={{ cursor: "pointer" }} onClick={() => onSelect(s.key)}>
-              {active && <circle cx={h.x} cy={h.y - 55} r="55" fill="url(#pGlow)" />}
+              <circle cx={h.x} cy={h.y} r={active ? 4.5 : 3.5} fill={color} stroke="var(--color-background)" strokeWidth="1.5" />
+              <text x={h.x} y={h.y + 20} textAnchor="middle"
+                fill={active ? "var(--color-primary)" : "var(--color-muted-foreground)"}
+                fontSize="10" fontFamily="var(--font-mono)"
+                fontWeight={active ? 600 : 400}>{h.label}</text>
               {active && (
-                <circle cx={h.x} cy={h.y - 55} r="42" fill="none" stroke="var(--color-ai)" strokeWidth="1.2"
-                  strokeDasharray="4 4" className="animate-flow" opacity="0.75" />
+                <rect x={h.x - 22} y={h.y + 26} width="44" height="1.5" rx="0.75" fill="var(--color-primary)" />
               )}
-              <circle cx={h.x} cy={h.y} r="10" fill="none" stroke={color} strokeOpacity="0.5" className="animate-ping-soft" />
-              <circle cx={h.x} cy={h.y} r={active ? 7 : 5} fill={color} stroke="var(--color-background)" strokeWidth="2" />
-              <text x={h.x} y={h.y + 22} textAnchor="middle" fill="var(--color-foreground)"
-                fontSize="10" fontFamily="var(--font-mono)" opacity={active ? 1 : 0.7}>{h.label}</text>
             </g>
           );
         })}
