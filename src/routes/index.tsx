@@ -509,7 +509,7 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           <BuildingShell w={140} h={90} crit />
           <rect x="10" y="34" width="60" height="26" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
           <rect x="10" y="34" width="60" height="5" fill="var(--color-crit)" opacity="0.55" />
-          <circle cx="66" cy="47" r="3" fill="var(--color-crit)" className="animate-pulse-soft" />
+          <circle cx="66" cy="47" r="3" fill="var(--color-crit)" opacity="0.9" />
         </g>
         {/* Departing truck */}
         <g>
