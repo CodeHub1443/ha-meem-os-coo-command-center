@@ -386,11 +386,13 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
 
         <rect x="0" y="0" width="1300" height="260" fill="url(#pSky)" />
         <path d="M 0 170 L 1300 170 L 1300 260 L 0 260 Z" fill="url(#pFloor)" />
-        {/* iso floor lines */}
-        <g opacity="0.35">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <line key={i} x1="0" y1={180 + i*10} x2="1300" y2={180 + i*10} stroke="var(--color-border)" strokeWidth="0.5" />
-          ))}
+        {/* iso floor lines - tapered */}
+        <g opacity="0.28">
+          {Array.from({ length: 5 }).map((_, i) => {
+            const y = 182 + i * 14;
+            const inset = i * 22;
+            return <line key={i} x1={inset} y1={y} x2={1300 - inset} y2={y} stroke="var(--color-border)" strokeWidth="0.5" />;
+          })}
         </g>
 
         {/* main belt */}
