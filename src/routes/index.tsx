@@ -2023,95 +2023,109 @@ function CooAiCopilot() {
 
   return (
     <>
-      {/* Launcher */}
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full border border-ai/40 bg-surface/90 glass px-4 py-2.5 text-sm font-medium shadow-lg glow-ai hover:bg-surface-2 transition"
-        aria-label="Open COO AI Copilot"
-      >
-        <span className="relative grid h-6 w-6 place-items-center rounded-full bg-ai/15 text-ai">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-ai animate-pulse-soft" />
-        </span>
-        <span className="hidden sm:inline">COO Copilot</span>
-        <span className="hidden sm:inline text-[10px] font-mono text-muted-foreground">⌘/</span>
-      </button>
+      {/* Floating launcher pill (hidden when open) */}
+      {!open && (
+        <button
+          onClick={() => setOpen(true)}
+          className="fixed bottom-8 right-8 z-40 group"
+          aria-label="Open COO AI Copilot"
+        >
+          <span className="absolute inset-0 rounded-full bg-flow/25 blur-xl group-hover:bg-flow/40 transition-all" />
+          <span className="relative flex items-center gap-2.5 pl-4 pr-5 py-3.5 rounded-full bg-background/90 glass border border-flow/30 text-foreground shadow-2xl glow-flow text-[13px] font-medium">
+            <span className="relative grid h-6 w-6 place-items-center rounded-full bg-ai/15 text-ai">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-ai animate-pulse-soft" />
+            </span>
+            COO Copilot
+            <span className="hidden sm:inline text-[10px] font-mono text-muted-foreground">⌘/</span>
+          </span>
+        </button>
+      )}
 
       <AnimatePresence>
         {open && (
-          <motion.aside
-            initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed bottom-20 right-5 z-50 flex h-[600px] max-h-[80vh] w-[380px] max-w-[92vw] flex-col overflow-hidden rounded-2xl border border-border bg-surface/95 glass shadow-2xl"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="relative grid h-8 w-8 place-items-center rounded-lg bg-ai/15 text-ai hairline">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ai animate-pulse-soft" />
-                </div>
-                <div className="leading-tight min-w-0">
-                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Operational AI</div>
-                  <div className="font-display text-sm font-semibold truncate">COO Copilot</div>
-                </div>
-              </div>
-              <button onClick={() => setOpen(false)} className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-surface-2 transition">
-                Close
-              </button>
-            </div>
-
-            {/* Live status strip */}
-            <div className="grid grid-cols-3 gap-2 border-b border-border/70 bg-surface-2/40 px-3 py-2 text-center">
-              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">OEE</div><div className="font-mono text-xs font-semibold text-ok tabular-nums">86.4%</div></div>
-              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Risk</div><div className="font-mono text-xs font-semibold text-warn tabular-nums">42m</div></div>
-              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Actions</div><div className="font-mono text-xs font-semibold text-primary tabular-nums">47</div></div>
-            </div>
-
-            {/* Messages */}
-            <div ref={scrollRef} className="flex-1 space-y-3 overflow-auto p-4">
-              {msgs.map((m, i) => (
-                <motion.div key={i}
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                  className={`flex ${m.role === "you" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-snug ${
-                    m.role === "you"
-                      ? "bg-primary text-primary-foreground rounded-br-sm"
-                      : "bg-surface-2 text-foreground rounded-bl-sm border border-border"
-                  }`}>
-                    {m.meta && <div className="mb-1 text-[9px] uppercase tracking-widest text-ai/80">{m.meta}</div>}
-                    {m.text}
+          <motion.div className="fixed inset-0 z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+            {/* Backdrop */}
+            <div
+              onClick={() => setOpen(false)}
+              className="absolute inset-0 bg-background/40 backdrop-blur-sm"
+            />
+            {/* Slide-in panel */}
+            <motion.aside
+              initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute right-0 top-0 h-full w-[440px] max-w-[95vw] flex flex-col overflow-hidden glass border-l border-border shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 border-b border-border/70 px-5 py-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative grid h-10 w-10 place-items-center rounded-xl bg-ai/15 text-ai hairline">
+                    <Sparkles className="h-4 w-4" strokeWidth={1.8} />
+                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ai animate-pulse-soft" />
                   </div>
-                </motion.div>
-              ))}
-            </div>
+                  <div className="leading-tight min-w-0">
+                    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Operational AI</div>
+                    <div className="font-display text-base font-semibold truncate">COO Copilot</div>
+                  </div>
+                </div>
+                <button onClick={() => setOpen(false)} className="rounded-lg border border-border px-3 py-1.5 text-[11px] hover:bg-surface-2 transition">
+                  Close
+                </button>
+              </div>
 
-            {/* Suggestions */}
-            <div className="border-t border-border/70 px-3 py-2">
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
-                {COPILOT_SUGGESTIONS.map((s) => (
-                  <button key={s} onClick={() => ask(s)}
-                    className="shrink-0 rounded-full border border-border bg-surface-2/60 px-3 py-1 text-[11px] hover:bg-surface-2 hover:text-foreground text-muted-foreground transition">
-                    {s}
-                  </button>
+              {/* Live status strip */}
+              <div className="grid grid-cols-3 gap-2 border-b border-border/70 bg-surface/40 px-4 py-3 text-center">
+                <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">OEE</div><div className="font-mono text-sm font-semibold text-ok tabular-nums">86.4%</div></div>
+                <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Risk</div><div className="font-mono text-sm font-semibold text-warn tabular-nums">42m</div></div>
+                <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Actions</div><div className="font-mono text-sm font-semibold text-primary tabular-nums">47</div></div>
+              </div>
+
+              {/* Messages */}
+              <div ref={scrollRef} className="flex-1 space-y-3 overflow-auto p-5">
+                {msgs.map((m, i) => (
+                  <motion.div key={i}
+                    initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                    className={`flex ${m.role === "you" ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed ${
+                      m.role === "you"
+                        ? "bg-primary text-primary-foreground rounded-br-sm"
+                        : "bg-surface-2/70 text-foreground rounded-bl-sm border border-border"
+                    }`}>
+                      {m.meta && <div className="mb-1 text-[9px] uppercase tracking-widest text-ai/80">{m.meta}</div>}
+                      {m.text}
+                    </div>
+                  </motion.div>
                 ))}
               </div>
-            </div>
 
-            {/* Input */}
-            <form onSubmit={(e) => { e.preventDefault(); ask(input); }}
-              className="flex items-center gap-2 border-t border-border p-3">
-              <input
-                value={input} onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask the plant…"
-                className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-ai/60 focus:ring-1 focus:ring-ai/40 transition"
-              />
-              <button type="submit"
-                className="grid h-9 w-9 place-items-center rounded-lg bg-ai text-accent-foreground hover:brightness-110 transition">
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
-          </motion.aside>
+              {/* Suggestions */}
+              <div className="border-t border-border/70 px-4 py-3">
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {COPILOT_SUGGESTIONS.map((s) => (
+                    <button key={s} onClick={() => ask(s)}
+                      className="shrink-0 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] hover:bg-surface-2 hover:text-foreground text-muted-foreground transition">
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Input */}
+              <form onSubmit={(e) => { e.preventDefault(); ask(input); }}
+                className="flex items-center gap-2 border-t border-border p-4">
+                <input
+                  value={input} onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask the plant…"
+                  autoFocus
+                  className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm outline-none focus:border-ai/60 focus:ring-1 focus:ring-ai/40 transition"
+                />
+                <button type="submit"
+                  className="grid h-10 w-10 place-items-center rounded-lg bg-ai text-accent-foreground hover:brightness-110 transition">
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            </motion.aside>
+          </motion.div>
         )}
       </AnimatePresence>
     </>
