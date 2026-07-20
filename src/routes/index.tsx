@@ -300,7 +300,11 @@ function HeroPipeline({ activeStage, onSelect }:
       </div>
 
       <div className="relative">
-        <LivingFactoryPanorama activeStage={activeStage} onSelect={onSelect} />
+        <ClientOnly fallback={<div className="h-[280px] md:h-[380px] bg-surface-2/40 animate-pulse" />}>
+          <Suspense fallback={<div className="h-[280px] md:h-[380px] bg-surface-2/40 animate-pulse" />}>
+            <FactoryTwin3D activeStage={activeStage} onSelect={onSelect} />
+          </Suspense>
+        </ClientOnly>
         <StageChips activeStage={activeStage} onSelect={onSelect} />
       </div>
     </section>
