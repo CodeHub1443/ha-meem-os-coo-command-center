@@ -277,11 +277,11 @@ function HeroPipeline({ activeStage, onSelect }:
       <div className="relative flex items-start justify-between gap-4 border-b border-border/60 px-6 py-5">
         <div>
           <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.22em] text-muted-foreground">
-            <Activity className="h-3 w-3" /> Live Production Twin
+            <Activity className="h-3 w-3" /> Living Factory · Digital Twin
           </div>
           <h1 className="mt-1 font-display text-2xl font-semibold leading-tight sm:text-3xl">
-            Where production is flowing.<br />
-            <span className="text-shimmer">And where it is slowing.</span>
+            Step inside Ha-Meem.<br />
+            <span className="text-shimmer">Fabric to container, in one glance.</span>
           </h1>
         </div>
         <div className="hidden md:flex items-center gap-6 pt-1">
@@ -292,9 +292,9 @@ function HeroPipeline({ activeStage, onSelect }:
         </div>
       </div>
 
-      {/* Pipeline */}
-      <div className="relative px-6 py-10">
-        <PipelineTrack activeStage={activeStage} onSelect={onSelect} />
+      <div className="relative">
+        <LivingFactoryPanorama activeStage={activeStage} onSelect={onSelect} />
+        <StageChips activeStage={activeStage} onSelect={onSelect} />
       </div>
     </section>
   );
@@ -318,97 +318,248 @@ function Stat({ label, value, unit, trend, inverse }:
   );
 }
 
-function PipelineTrack({ activeStage, onSelect }:
-  { activeStage: StageKey; onSelect: (k: StageKey) => void }) {
+/* ============ Living Factory Panorama ============ */
+
+const STAGE_HOTSPOTS: Record<StageKey, { x: number; y: number; label: string }> = {
+  bonded:     { x: 100,  y: 205, label: "Bonded" },
+  inspection: { x: 240,  y: 205, label: "Inspection" },
+  cutting:    { x: 390,  y: 205, label: "Cutting" },
+  sewing:     { x: 565,  y: 205, label: "Sewing" },
+  washing:    { x: 745,  y: 205, label: "Washing" },
+  finishing:  { x: 905,  y: 205, label: "Finishing" },
+  packing:    { x: 1055, y: 205, label: "Packing" },
+  ctpat:      { x: 1210, y: 205, label: "C-TPAT" },
+};
+
+function BuildingShell({ w, h, accent, crit }: { w: number; h: number; accent?: boolean; crit?: boolean }) {
+  const stroke = crit ? "var(--color-crit)" : accent ? "var(--color-primary)" : "var(--color-border)";
   return (
-    <div className="relative">
-      {/* Connective SVG line under nodes */}
-      <svg viewBox="0 0 1200 120" className="absolute inset-x-0 top-1/2 -translate-y-1/2 h-24 w-full" preserveAspectRatio="none">
+    <g>
+      <path d={`M 0 10 L ${w*0.14} 0 L ${w} 0 L ${w - w*0.05} 10 Z`} fill="var(--color-surface-3)" stroke="var(--color-border)" strokeWidth="0.6" />
+      <rect x="0" y="10" width={w} height={h - 10} fill="var(--color-surface-2)" stroke={stroke} strokeWidth="0.8" opacity="0.95" />
+      <rect x="4" y={h - 6} width={w - 8} height="4" fill="var(--color-surface)" opacity="0.6" />
+      {(accent || crit) && (
+        <rect x="0" y="10" width={w} height={h-10} fill="none" stroke={stroke} strokeWidth="1.2" opacity="0.5" className="animate-pulse-soft" />
+      )}
+    </g>
+  );
+}
+
+function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKey; onSelect: (k: StageKey) => void }) {
+  return (
+    <div className="relative w-full">
+      <svg viewBox="0 0 1300 260" className="block w-full h-[240px] md:h-[320px]" preserveAspectRatio="xMidYMid meet">
         <defs>
-          <linearGradient id="pipeGrad" x1="0" x2="1">
-            <stop offset="0" stopColor="var(--color-flow)" stopOpacity="0.15" />
-            <stop offset="0.5" stopColor="var(--color-flow)" stopOpacity="0.7" />
-            <stop offset="1" stopColor="var(--color-ai)" stopOpacity="0.15" />
+          <linearGradient id="pSky" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="var(--color-surface)" stopOpacity="0" />
+            <stop offset="1" stopColor="var(--color-flow)" stopOpacity="0.06" />
           </linearGradient>
+          <linearGradient id="pFloor" x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor="var(--color-surface-2)" />
+            <stop offset="1" stopColor="var(--color-surface)" />
+          </linearGradient>
+          <linearGradient id="pBelt" x1="0" x2="1">
+            <stop offset="0" stopColor="var(--color-flow)" stopOpacity="0" />
+            <stop offset="0.5" stopColor="var(--color-flow)" stopOpacity="0.9" />
+            <stop offset="1" stopColor="var(--color-ai)" stopOpacity="0" />
+          </linearGradient>
+          <radialGradient id="pGlow" cx="0.5" cy="0.5" r="0.5">
+            <stop offset="0" stopColor="var(--color-primary)" stopOpacity="0.55" />
+            <stop offset="1" stopColor="var(--color-primary)" stopOpacity="0" />
+          </radialGradient>
         </defs>
-        <path d="M 40 60 C 300 20, 900 100, 1160 60" fill="none"
-              stroke="var(--color-border)" strokeWidth="14" strokeLinecap="round" />
-        <path d="M 40 60 C 300 20, 900 100, 1160 60" fill="none"
-              stroke="url(#pipeGrad)" strokeWidth="2.5" strokeLinecap="round"
-              className="animate-flow" />
-        {/* traveling particles */}
-        {[0, 0.15, 0.32, 0.55, 0.72, 0.9].map((d, i) => (
-          <circle key={i} r="3" fill="var(--color-flow)">
-            <animateMotion dur={`${8 + i}s`} begin={`${-i * 1.3}s`} repeatCount="indefinite"
-              path="M 40 60 C 300 20, 900 100, 1160 60" />
-            <animate attributeName="opacity" values="0;1;1;0" dur={`${8 + i}s`} repeatCount="indefinite" />
+
+        <rect x="0" y="0" width="1300" height="260" fill="url(#pSky)" />
+        <path d="M 0 170 L 1300 170 L 1300 260 L 0 260 Z" fill="url(#pFloor)" />
+        {/* iso floor lines */}
+        <g opacity="0.35">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <line key={i} x1="0" y1={180 + i*10} x2="1300" y2={180 + i*10} stroke="var(--color-border)" strokeWidth="0.5" />
+          ))}
+        </g>
+
+        {/* main belt */}
+        <path d="M 40 175 H 1260" stroke="var(--color-border)" strokeWidth="10" strokeLinecap="round" />
+        <path d="M 40 175 H 1260" stroke="url(#pBelt)" strokeWidth="2.4" strokeLinecap="round" className="animate-flow" />
+
+        {/* Bonded warehouse */}
+        <g transform="translate(30, 60)">
+          <BuildingShell w={140} h={110} />
+          <rect x="10" y="55" width="46" height="30" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          <rect x="10" y="55" width="46" height="6" fill="var(--color-flow)" opacity="0.4" />
+          <rect x="60" y="45" width="46" height="40" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          <rect x="60" y="45" width="46" height="6" fill="var(--color-ai)" opacity="0.4" />
+          <ellipse cx="130" cy="72" rx="8" ry="4" fill="var(--color-flow)" opacity="0.6" />
+        </g>
+        {/* Forklift shuttle */}
+        <g>
+          <rect x="0" y="0" width="20" height="10" rx="1" fill="var(--color-primary)" opacity="0.9" />
+          <rect x="16" y="-8" width="2" height="10" fill="var(--color-primary)" />
+          <rect x="18" y="-8" width="10" height="2" fill="var(--color-primary)" />
+          <circle cx="4" cy="11" r="2" fill="var(--color-foreground)" opacity="0.6" />
+          <circle cx="16" cy="11" r="2" fill="var(--color-foreground)" opacity="0.6" />
+          <animateTransform attributeName="transform" type="translate"
+            values="70,155; 160,155; 160,155; 70,155" keyTimes="0;0.45;0.55;1" dur="14s" repeatCount="indefinite" />
+        </g>
+
+        {/* Inspection */}
+        <g transform="translate(180, 80)">
+          <BuildingShell w={110} h={90} />
+          {[0,1].map(i => (
+            <g key={i} transform={`translate(${8 + i*50}, 40)`}>
+              <rect width="44" height="30" rx="3" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+              <circle cx="8" cy="15" r="4" fill="var(--color-ai)" opacity="0.75" className="animate-pulse-soft" />
+              <path d="M 14 15 H 40" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow-fast" />
+            </g>
+          ))}
+        </g>
+
+        {/* Cutting */}
+        <g transform="translate(320, 75)">
+          <BuildingShell w={140} h={95} />
+          <rect x="10" y="45" width="120" height="22" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          <path d="M 10 56 H 130" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow" />
+          <rect x="58" y="30" width="30" height="15" rx="2" fill="var(--color-primary)" opacity="0.9" />
+          <rect width="8" height="8" rx="1" fill="var(--color-flow)" opacity="0.85">
+            <animate attributeName="x" values="10;130" dur="4s" repeatCount="indefinite" />
+            <animate attributeName="y" values="72;72" dur="4s" repeatCount="indefinite" />
+          </rect>
+          <rect width="8" height="8" rx="1" fill="var(--color-flow)" opacity="0.85">
+            <animate attributeName="x" values="10;130" dur="4s" begin="-1.6s" repeatCount="indefinite" />
+            <animate attributeName="y" values="72;72" dur="4s" begin="-1.6s" repeatCount="indefinite" />
+          </rect>
+        </g>
+
+        {/* Sewing hall (highlighted always as core) */}
+        <g transform="translate(475, 60)">
+          <BuildingShell w={180} h={110} accent />
+          {Array.from({ length: 4 }).map((_, r) => (
+            <g key={r} transform={`translate(10, ${26 + r*20})`}>
+              {Array.from({ length: 8 }).map((_, c) => (
+                <circle key={c} cx={c*20 + 6} cy="6" r="2.4"
+                  fill={r === 2 && c > 3 ? "var(--color-warn)" : "var(--color-flow)"}
+                  opacity="0.9"
+                  className={r === 2 && c > 3 ? "" : "animate-pulse-soft"}
+                  style={{ animationDelay: `${(r*8+c)*0.11}s` }}
+                />
+              ))}
+              <line x1="0" y1="12" x2="168" y2="12" stroke="var(--color-border)" strokeWidth="0.5" />
+            </g>
+          ))}
+        </g>
+
+        {/* Washing */}
+        <g transform="translate(670, 70)">
+          <BuildingShell w={155} h={100} />
+          {[0,1,2].map(i => (
+            <g key={i} transform={`translate(${12 + i*47}, 32)`}>
+              <rect width="40" height="55" rx="6" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+              <circle cx="20" cy="24" r="13" fill="none" stroke="var(--color-ai)" strokeWidth="1.5" strokeDasharray="4 3" className="animate-flow" />
+              <circle cx="20" cy="24" r="7" fill="var(--color-ai)" opacity="0.25" />
+              <circle cx="20" cy="0" r="3" fill="var(--color-ai)" opacity="0.3">
+                <animate attributeName="cy" values="0;-14;-26" dur={`${2.8+i*0.3}s`} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0;0.4;0" dur={`${2.8+i*0.3}s`} repeatCount="indefinite" />
+              </circle>
+            </g>
+          ))}
+        </g>
+
+        {/* Finishing */}
+        <g transform="translate(840, 75)">
+          <BuildingShell w={130} h={95} />
+          {[0,1,2].map(i => (
+            <g key={i} transform={`translate(${12 + i*40}, 40)`}>
+              <path d="M 0 34 L 16 4 L 32 34 L 16 48 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+              <circle cx="16" cy="26" r="3" fill="var(--color-flow)" className="animate-pulse-soft" />
+            </g>
+          ))}
+        </g>
+
+        {/* Packing */}
+        <g transform="translate(985, 80)">
+          <BuildingShell w={140} h={90} />
+          {Array.from({ length: 8 }).map((_, i) => (
+            <g key={i} transform={`translate(${10 + (i%4)*32}, ${34 + Math.floor(i/4)*22})`}>
+              <rect width="28" height="20" rx="1.5" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+              <line x1="14" y1="0" x2="14" y2="20" stroke="var(--color-border)" strokeWidth="0.4" />
+              <line x1="0" y1="10" x2="28" y2="10" stroke="var(--color-border)" strokeWidth="0.4" />
+            </g>
+          ))}
+        </g>
+
+        {/* C-TPAT */}
+        <g transform="translate(1140, 80)">
+          <BuildingShell w={140} h={90} crit />
+          <rect x="10" y="34" width="60" height="26" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          <rect x="10" y="34" width="60" height="5" fill="var(--color-crit)" opacity="0.55" />
+          <circle cx="66" cy="47" r="3" fill="var(--color-crit)" className="animate-pulse-soft" />
+        </g>
+        {/* Departing truck */}
+        <g>
+          <rect x="0" y="0" width="46" height="16" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          <rect x="40" y="-8" width="16" height="24" rx="2" fill="var(--color-primary)" opacity="0.85" />
+          <circle cx="8" cy="18" r="3" fill="var(--color-foreground)" opacity="0.6" />
+          <circle cx="20" cy="18" r="3" fill="var(--color-foreground)" opacity="0.6" />
+          <circle cx="42" cy="18" r="3" fill="var(--color-foreground)" opacity="0.6" />
+          <animateTransform attributeName="transform" type="translate" values="1220,152; 1290,152" dur="8s" repeatCount="indefinite" />
+          <animate attributeName="opacity" values="1;1;0" dur="8s" repeatCount="indefinite" />
+        </g>
+
+        {/* Belt particles: fabric → bundle → garment → carton */}
+        {[0, 0.14, 0.29, 0.43, 0.58, 0.72, 0.86].map((_, i) => (
+          <circle key={i} r="2.6" fill={i % 2 ? "var(--color-ai)" : "var(--color-flow)"}>
+            <animate attributeName="cx" from="40" to="1260" dur={`${11 + (i%3)}s`} begin={`${-i*1.4}s`} repeatCount="indefinite" />
+            <animate attributeName="cy" values="175;173;175" dur={`${11+(i%3)}s`} begin={`${-i*1.4}s`} repeatCount="indefinite" />
+            <animate attributeName="opacity" values="0;1;1;1;0" dur={`${11+(i%3)}s`} begin={`${-i*1.4}s`} repeatCount="indefinite" />
           </circle>
         ))}
-      </svg>
 
-      <ol className="relative grid grid-cols-4 gap-y-8 md:grid-cols-8 md:gap-y-0 md:gap-x-2">
-        {STAGES.map((s, i) => (
-          <StageNode key={s.key} stage={s} index={i} active={s.key === activeStage} onSelect={onSelect} />
-        ))}
-      </ol>
+        {/* Hotspots — spatial AI */}
+        {STAGES.map((s) => {
+          const h = STAGE_HOTSPOTS[s.key];
+          const active = s.key === activeStage;
+          const color = s.health === "ok" ? "var(--color-ok)" : s.health === "warn" ? "var(--color-warn)" : "var(--color-crit)";
+          return (
+            <g key={s.key} style={{ cursor: "pointer" }} onClick={() => onSelect(s.key)}>
+              {active && <circle cx={h.x} cy={h.y - 55} r="55" fill="url(#pGlow)" />}
+              {active && (
+                <circle cx={h.x} cy={h.y - 55} r="42" fill="none" stroke="var(--color-ai)" strokeWidth="1.2"
+                  strokeDasharray="4 4" className="animate-flow" opacity="0.75" />
+              )}
+              <circle cx={h.x} cy={h.y} r="10" fill="none" stroke={color} strokeOpacity="0.5" className="animate-ping-soft" />
+              <circle cx={h.x} cy={h.y} r={active ? 7 : 5} fill={color} stroke="var(--color-background)" strokeWidth="2" />
+              <text x={h.x} y={h.y + 22} textAnchor="middle" fill="var(--color-foreground)"
+                fontSize="10" fontFamily="var(--font-mono)" opacity={active ? 1 : 0.7}>{h.label}</text>
+            </g>
+          );
+        })}
+      </svg>
     </div>
   );
 }
 
-function StageNode({ stage, index, active, onSelect }: {
-  stage: (typeof STAGES)[number]; index: number; active: boolean;
-  onSelect: (k: StageKey) => void;
-}) {
-  const Icon = stage.icon;
-  const healthColor = stage.health === "ok" ? "var(--color-ok)"
-    : stage.health === "warn" ? "var(--color-warn)" : "var(--color-crit)";
-
+function StageChips({ activeStage, onSelect }: { activeStage: StageKey; onSelect: (k: StageKey) => void }) {
   return (
-    <li className="relative flex flex-col items-center">
-      <motion.button
-        layout
-        onClick={() => onSelect(stage.key)}
-        whileHover={{ y: -3 }}
-        transition={{ type: "spring", stiffness: 260, damping: 22 }}
-        className={`group relative grid h-24 w-24 place-items-center rounded-2xl border transition
-          ${active
-            ? "border-primary/70 bg-primary/10 glow-flow"
-            : "border-border bg-surface hover:border-border/80 hover:bg-surface-2"}`}
-      >
-        {/* stacked isometric plates */}
-        <span className="absolute inset-2 rounded-xl border border-border/60 bg-surface-2/60" />
-        <span className="absolute inset-4 rounded-lg border border-border/60 bg-surface-3/60" />
-        <Icon className={`relative h-7 w-7 ${active ? "text-primary" : "text-foreground/80"}`} />
-
-        {/* health dot */}
-        <span className="absolute right-2 top-2 flex h-2.5 w-2.5">
-          <span className="absolute inline-flex h-full w-full rounded-full opacity-60 animate-ping-soft"
-                style={{ background: healthColor }} />
-          <span className="relative inline-flex h-2.5 w-2.5 rounded-full" style={{ background: healthColor }} />
-        </span>
-
-        {/* utilisation ring */}
-        <svg className="absolute inset-0 h-full w-full -rotate-90" viewBox="0 0 100 100">
-          <circle cx="50" cy="50" r="46" fill="none" stroke="var(--color-border)" strokeWidth="2" />
-          <circle cx="50" cy="50" r="46" fill="none" stroke={active ? "var(--color-primary)" : "var(--color-flow)"}
-                  strokeWidth="2" strokeLinecap="round"
-                  strokeDasharray={`${(stage.utilization / 100) * 289} 289`} opacity="0.6" />
-        </svg>
-
-        <span className="absolute -bottom-2 left-1/2 -translate-x-1/2 rounded-full border border-border bg-background px-2 py-0.5 font-mono text-[10px] text-muted-foreground">
-          {String(index + 1).padStart(2, "0")}
-        </span>
-      </motion.button>
-
-      <div className="mt-4 text-center">
-        <div className={`text-[13px] font-medium ${active ? "text-foreground" : "text-foreground/85"}`}>
-          {stage.short}
-        </div>
-        <div className="mt-1 font-mono text-[10px] text-muted-foreground tabular-nums">
-          {stage.throughput}/hr · {stage.utilization}%
-        </div>
-      </div>
-    </li>
+    <div className="grid grid-cols-4 md:grid-cols-8 gap-2 px-6 pb-6 pt-2">
+      {STAGES.map((s, i) => {
+        const active = s.key === activeStage;
+        const color = s.health === "ok" ? "bg-ok" : s.health === "warn" ? "bg-warn" : "bg-crit";
+        return (
+          <button key={s.key} onClick={() => onSelect(s.key)}
+            className={`group relative rounded-xl border p-2.5 text-left transition ${active ? "border-primary/70 bg-primary/10 glow-flow" : "border-border bg-surface hover:bg-surface-2"}`}>
+            <div className="flex items-center gap-2">
+              <span className={`h-1.5 w-1.5 rounded-full ${color} animate-pulse-soft`} />
+              <span className="font-mono text-[10px] text-muted-foreground">{String(i+1).padStart(2,"0")}</span>
+            </div>
+            <div className={`mt-1 text-xs font-medium ${active ? "text-foreground" : "text-foreground/85"}`}>{s.short}</div>
+            <div className="mt-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">{s.throughput}/hr · {s.utilization}%</div>
+            <div className="mt-1.5 h-0.5 w-full overflow-hidden rounded-full bg-surface-3">
+              <div className="h-full rounded-full bg-gradient-to-r from-primary to-accent" style={{ width: `${s.utilization}%` }} />
+            </div>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -553,22 +704,22 @@ function IsoTwin({ stageKey }: { stageKey: StageKey }) {
   return (
     <svg viewBox="0 0 800 240" className="h-full w-full">
       <defs>
-        <linearGradient id="floor" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor="var(--color-surface-3)" />
-          <stop offset="1" stopColor="var(--color-surface)" />
-        </linearGradient>
-        <linearGradient id="metal" x1="0" x2="1" y1="0" y2="1">
+        <linearGradient id="metal2" x1="0" x2="1" y1="0" y2="1">
           <stop offset="0" stopColor="var(--color-surface-3)" />
           <stop offset="1" stopColor="var(--color-surface-2)" />
         </linearGradient>
-        <linearGradient id="accent" x1="0" x2="1">
+        <linearGradient id="accent2" x1="0" x2="1">
           <stop offset="0" stopColor="var(--color-flow)" stopOpacity="0.9" />
           <stop offset="1" stopColor="var(--color-flow)" stopOpacity="0.4" />
         </linearGradient>
+        <radialGradient id="aiRing" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="var(--color-ai)" stopOpacity="0.4" />
+          <stop offset="1" stopColor="var(--color-ai)" stopOpacity="0" />
+        </radialGradient>
       </defs>
 
       {/* iso floor grid */}
-      <g opacity="0.45">
+      <g opacity="0.4">
         {Array.from({ length: 14 }).map((_, i) => (
           <line key={`h${i}`} x1={0} y1={40 + i * 16} x2={800} y2={40 + i * 16 - 40}
                 stroke="var(--color-border)" strokeWidth="0.6" />
@@ -579,107 +730,197 @@ function IsoTwin({ stageKey }: { stageKey: StageKey }) {
         ))}
       </g>
 
-      {/* moving belt */}
+      {/* belt */}
       <g>
-        <rect x="60" y="140" width="680" height="26" rx="4" fill="url(#metal)" stroke="var(--color-border)" />
-        <path d="M 60 153 H 740" stroke="url(#accent)" strokeWidth="2" className="animate-flow-fast" />
+        <rect x="60" y="140" width="680" height="26" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
+        <path d="M 60 153 H 740" stroke="url(#accent2)" strokeWidth="2" className="animate-flow-fast" />
       </g>
 
-      {/* stage-specific props */}
       {stageKey === "bonded" && (
         <g>
-          {[0,1,2,3,4].map((i) => (
-            <g key={i} transform={`translate(${100 + i * 130}, 70)`}>
-              <rect width="90" height="70" rx="6" fill="url(#metal)" stroke="var(--color-border)" />
-              <rect x="8" y="12" width="74" height="6" rx="2" fill="var(--color-flow)" opacity="0.7" />
-              <rect x="8" y="24" width="60" height="6" rx="2" fill="var(--color-border)" />
-              <rect x="8" y="36" width="45" height="6" rx="2" fill="var(--color-border)" />
+          {[0,1,2,3].map(row => (
+            <g key={row} transform={`translate(${100 + row*160}, 50)`}>
+              <rect width="130" height="80" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
+              {[0,1,2].map(i => (
+                <ellipse key={i} cx={22 + i*40} cy={30} rx="14" ry="6" fill="var(--color-flow)" opacity="0.7" />
+              ))}
+              <rect x="6" y="52" width="118" height="4" fill="var(--color-border)" />
+              {[0,1,2].map(i => (
+                <ellipse key={`b${i}`} cx={22 + i*40} cy={64} rx="14" ry="6" fill="var(--color-flow)" opacity="0.5" />
+              ))}
             </g>
           ))}
-        </g>
-      )}
-      {stageKey === "inspection" && (
-        <g>
-          {[0,1,2].map((i) => (
-            <g key={i} transform={`translate(${140 + i * 180}, 60)`}>
-              <rect width="150" height="70" rx="4" fill="url(#metal)" stroke="var(--color-border)" />
-              <circle cx="20" cy="35" r="10" fill="var(--color-ai)" opacity="0.7" className="animate-pulse-soft" />
-              <rect x="40" y="20" width="100" height="30" rx="3" fill="var(--color-surface)" stroke="var(--color-border)" />
-              <path d={`M 40 35 L 140 35`} stroke="var(--color-flow)" strokeWidth="2" className="animate-flow" />
-            </g>
-          ))}
-        </g>
-      )}
-      {stageKey === "cutting" && (
-        <g>
-          <rect x="100" y="70" width="600" height="60" rx="4" fill="url(#metal)" stroke="var(--color-border)" />
-          <path d="M 100 100 H 700" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow" />
-          <g transform="translate(360, 50)">
-            <rect width="80" height="40" rx="6" fill="var(--color-primary)" opacity="0.9" />
-            <rect x="10" y="45" width="60" height="6" rx="2" fill="var(--color-primary)" opacity="0.5" />
-          </g>
-        </g>
-      )}
-      {stageKey === "sewing" && (
-        <g>
-          {Array.from({ length: 8 }).map((_, i) => (
-            <g key={i} transform={`translate(${90 + i * 82}, 60)`}>
-              <rect width="60" height="60" rx="6" fill="url(#metal)" stroke="var(--color-border)" />
-              <circle cx="30" cy="30" r="8" fill="var(--color-flow)" opacity={i === 4 ? "0.3" : "0.85"}
-                      className={i === 4 ? "" : "animate-pulse-soft"} />
-              <rect x="8" y="46" width="44" height="6" rx="2" fill="var(--color-border)" />
-            </g>
-          ))}
-        </g>
-      )}
-      {stageKey === "washing" && (
-        <g>
-          {[0,1,2,3].map((i) => (
-            <g key={i} transform={`translate(${130 + i * 150}, 55)`}>
-              <rect width="110" height="80" rx="10" fill="url(#metal)" stroke="var(--color-border)" />
-              <circle cx="55" cy="42" r="24" fill="none" stroke="var(--color-ai)" strokeWidth="2"
-                      strokeDasharray="6 4" className="animate-flow" />
-              <circle cx="55" cy="42" r="14" fill="var(--color-ai)" opacity="0.2" />
-            </g>
-          ))}
-        </g>
-      )}
-      {stageKey === "finishing" && (
-        <g>
-          {[0,1,2,3,4,5].map((i) => (
-            <g key={i} transform={`translate(${110 + i * 100}, 70)`}>
-              <path d="M 0 40 L 40 0 L 80 40 L 40 60 Z" fill="url(#metal)" stroke="var(--color-border)" />
-              <circle cx="40" cy="30" r="4" fill="var(--color-flow)" className="animate-pulse-soft" />
-            </g>
-          ))}
-        </g>
-      )}
-      {stageKey === "packing" && (
-        <g>
-          {Array.from({ length: 10 }).map((_, i) => (
-            <g key={i} transform={`translate(${100 + i * 62}, ${80 - (i % 2) * 20})`}>
-              <rect width="52" height="52" rx="4" fill="url(#metal)" stroke="var(--color-border)" />
-              <path d="M 0 26 H 52 M 26 0 V 52" stroke="var(--color-border)" strokeWidth="0.6" />
-            </g>
-          ))}
-        </g>
-      )}
-      {stageKey === "ctpat" && (
-        <g>
-          <g transform="translate(140, 55)">
-            <rect width="360" height="80" rx="6" fill="url(#metal)" stroke="var(--color-border)" />
-            <rect x="10" y="10" width="340" height="60" rx="3" fill="none" stroke="var(--color-border)" />
-            <circle cx="340" cy="40" r="6" fill="var(--color-crit)" className="animate-pulse-soft" />
-          </g>
-          <g transform="translate(520, 70)">
-            <rect width="140" height="50" rx="6" fill="url(#metal)" stroke="var(--color-border)" />
-            <circle cx="30" cy="60" r="10" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-            <circle cx="110" cy="60" r="10" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          {/* forklift shuttle */}
+          <g>
+            <rect x="0" y="0" width="26" height="14" rx="1" fill="var(--color-primary)" opacity="0.9" />
+            <rect x="22" y="-10" width="2" height="14" fill="var(--color-primary)" />
+            <rect x="24" y="-10" width="14" height="2" fill="var(--color-primary)" />
+            <ellipse cx="38" cy="-9" rx="8" ry="3.5" fill="var(--color-flow)" opacity="0.65" />
+            <circle cx="6" cy="16" r="2.5" fill="var(--color-foreground)" opacity="0.6" />
+            <circle cx="20" cy="16" r="2.5" fill="var(--color-foreground)" opacity="0.6" />
+            <animateTransform attributeName="transform" type="translate"
+              values="90,190; 640,190; 640,190; 90,190" keyTimes="0;0.45;0.55;1" dur="14s" repeatCount="indefinite" />
           </g>
         </g>
       )}
 
-      {/* traveling glow */}
+      {stageKey === "inspection" && (
+        <g>
+          {[0,1,2].map(i => (
+            <g key={i} transform={`translate(${140 + i*180}, 55)`}>
+              <rect width="150" height="75" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
+              <circle cx="20" cy="38" r="10" fill="var(--color-ai)" opacity="0.7" className="animate-pulse-soft" />
+              <rect x="40" y="20" width="100" height="35" rx="3" fill="var(--color-surface)" stroke="var(--color-border)" />
+              {/* defect heatmap dots on fabric */}
+              <circle cx="60" cy="37" r="3" fill="var(--color-crit)" opacity="0.65" />
+              <circle cx="95" cy="42" r="4" fill="var(--color-warn)" opacity="0.55" />
+              <circle cx="120" cy="32" r="2" fill="var(--color-crit)" opacity="0.65" />
+              <path d="M 40 55 L 140 55" stroke="var(--color-flow)" strokeWidth="2" className="animate-flow" />
+            </g>
+          ))}
+          {/* reject branch */}
+          <path d="M 700 90 Q 740 120 720 155" stroke="var(--color-crit)" strokeWidth="1.5" fill="none" strokeDasharray="4 3" opacity="0.7" />
+          <text x="730" y="170" fontSize="9" fontFamily="var(--font-mono)" fill="var(--color-crit)">reject</text>
+        </g>
+      )}
+
+      {stageKey === "cutting" && (
+        <g>
+          <rect x="80" y="70" width="500" height="60" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
+          <path d="M 80 100 H 580" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow" />
+          <g transform="translate(300, 45)">
+            <rect width="90" height="45" rx="6" fill="var(--color-primary)" opacity="0.9" />
+            <rect x="15" y="48" width="60" height="4" rx="2" fill="var(--color-primary)" opacity="0.4" />
+            <circle cx="45" cy="22" r="14" fill="none" stroke="var(--color-primary-foreground)" strokeWidth="1" strokeDasharray="3 3" className="animate-flow" />
+          </g>
+          {/* AI recommendation aura on cutter */}
+          <circle cx="345" cy="72" r="72" fill="url(#aiRing)" />
+          {/* bundle outputs */}
+          {[0,1,2].map(i => (
+            <rect key={i} width="14" height="10" rx="1" fill="var(--color-flow)" opacity="0.85">
+              <animate attributeName="x" values="580;740" dur="3s" begin={`${-i*1}s`} repeatCount="indefinite" />
+              <animate attributeName="y" values="150;150" dur="3s" begin={`${-i*1}s`} repeatCount="indefinite" />
+            </rect>
+          ))}
+          {/* waste bin */}
+          <g transform="translate(610, 88)">
+            <path d="M 0 0 L 42 0 L 36 42 L 6 42 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+            <ellipse cx="21" cy="0" rx="21" ry="4" fill="var(--color-warn)" opacity="0.4" />
+          </g>
+        </g>
+      )}
+
+      {stageKey === "sewing" && (
+        <g>
+          {Array.from({ length: 8 }).map((_, i) => {
+            const idle = i === 4;
+            return (
+              <g key={i} transform={`translate(${90 + i * 82}, 45)`}>
+                <rect width="60" height="90" rx="6" fill="url(#metal2)" stroke={idle ? "var(--color-warn)" : "var(--color-border)"} />
+                {[0,1,2].map(k => (
+                  <circle key={k} cx={12 + k*18} cy="18" r="3.5"
+                    fill={idle ? "var(--color-warn)" : "var(--color-flow)"} opacity={idle ? "0.5" : "0.9"}
+                    className={idle ? "" : "animate-pulse-soft"}
+                    style={{ animationDelay: `${(i*3+k)*0.15}s` }} />
+                ))}
+                <line x1="6" y1="38" x2="54" y2="38" stroke="var(--color-border)" strokeWidth="0.8" />
+                <rect width="10" height="6" rx="1" fill="var(--color-flow)" opacity="0.9">
+                  <animate attributeName="x" values="6;44" dur={idle ? "7s" : "2.4s"} repeatCount="indefinite" />
+                  <animate attributeName="y" values="60;60" dur={idle ? "7s" : "2.4s"} repeatCount="indefinite" />
+                </rect>
+                <text x="30" y="82" textAnchor="middle" fontSize="7" fontFamily="var(--font-mono)" fill="var(--color-muted-foreground)">L{i+1}</text>
+              </g>
+            );
+          })}
+          {/* AI ring around idle line */}
+          <circle cx={90 + 82*4 + 30} cy={90} r={62} fill="url(#aiRing)" />
+        </g>
+      )}
+
+      {stageKey === "washing" && (
+        <g>
+          {[0,1,2,3].map(i => (
+            <g key={i} transform={`translate(${120 + i*150}, 55)`}>
+              <rect width="120" height="80" rx="10" fill="url(#metal2)" stroke="var(--color-border)" />
+              <circle cx="60" cy="42" r="26" fill="none" stroke="var(--color-ai)" strokeWidth="2" strokeDasharray="6 4" className="animate-flow" />
+              <circle cx="60" cy="42" r="16" fill="var(--color-ai)" opacity="0.25" />
+              {[0,1,2].map(k => (
+                <circle key={k} cx={40 + k*20} r="4" fill="var(--color-ai)" opacity="0.3">
+                  <animate attributeName="cy" values="0;-16;-32" dur={`${2.5 + k*0.4}s`} begin={`${-i*0.4-k*0.6}s`} repeatCount="indefinite" />
+                  <animate attributeName="opacity" values="0;0.45;0" dur={`${2.5 + k*0.4}s`} begin={`${-i*0.4-k*0.6}s`} repeatCount="indefinite" />
+                </circle>
+              ))}
+              <circle cx="60" cy="82" r="2" fill="var(--color-ai)" opacity="0.7">
+                <animate attributeName="cy" values="82;100" dur="1.4s" repeatCount="indefinite" begin={`${-i*0.3}s`} />
+                <animate attributeName="opacity" values="0.7;0" dur="1.4s" repeatCount="indefinite" begin={`${-i*0.3}s`} />
+              </circle>
+            </g>
+          ))}
+        </g>
+      )}
+
+      {stageKey === "finishing" && (
+        <g>
+          {[0,1,2,3,4,5].map(i => (
+            <g key={i} transform={`translate(${110 + i * 100}, 55)`}>
+              <rect width="80" height="55" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
+              <path d="M 15 22 L 55 22 L 62 34 L 8 34 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+              <circle cx="35" cy="18" r="3" fill="var(--color-flow)" className="animate-pulse-soft" />
+              <circle cx="35" cy="14" r="2" fill="var(--color-ai)" opacity="0.3">
+                <animate attributeName="cy" values="14;-6" dur="2.4s" begin={`${-i*0.3}s`} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0.4;0" dur="2.4s" begin={`${-i*0.3}s`} repeatCount="indefinite" />
+              </circle>
+            </g>
+          ))}
+          <path d="M 700 128 Q 730 165 700 200" stroke="var(--color-crit)" strokeWidth="1.5" fill="none" strokeDasharray="4 3" opacity="0.7" />
+          <text x="712" y="212" fontSize="9" fontFamily="var(--font-mono)" fill="var(--color-crit)">repair</text>
+        </g>
+      )}
+
+      {stageKey === "packing" && (
+        <g>
+          <rect x="80" y="128" width="600" height="14" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+          {Array.from({ length: 14 }).map((_, i) => (
+            <g key={i} transform={`translate(${100 + (i%7)*80}, ${58 + Math.floor(i/7)*32})`}
+               style={{ transformBox: "fill-box", transformOrigin: "center bottom", animation: `bar-grow 800ms ${i*90}ms both ease-out` }}>
+              <rect width="60" height="30" rx="2" fill="url(#metal2)" stroke="var(--color-border)" />
+              <line x1="30" y1="0" x2="30" y2="30" stroke="var(--color-border)" strokeWidth="0.5" />
+              <line x1="0" y1="15" x2="60" y2="15" stroke="var(--color-border)" strokeWidth="0.5" />
+            </g>
+          ))}
+        </g>
+      )}
+
+      {stageKey === "ctpat" && (
+        <g>
+          <g transform="translate(120, 55)">
+            <rect width="320" height="80" rx="6" fill="url(#metal2)" stroke="var(--color-border)" />
+            {[0,1,2].map(i => (
+              <g key={i} transform={`translate(${16 + i*100}, 22)`}>
+                <rect width="80" height="40" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+                <rect width="80" height="6" fill={i === 2 ? "var(--color-crit)" : "var(--color-flow)"} opacity="0.55" />
+                <circle cx="70" cy="20" r="3" fill={i === 2 ? "var(--color-crit)" : "var(--color-ok)"} className="animate-pulse-soft" />
+              </g>
+            ))}
+          </g>
+          <g transform="translate(470, 60)">
+            <rect x="0" y="0" width="6" height="70" fill="var(--color-border)" />
+            <rect x="60" y="0" width="6" height="70" fill="var(--color-border)" />
+            <rect x="0" y="0" width="66" height="8" fill="var(--color-primary)" opacity="0.7" />
+          </g>
+          <g>
+            <rect x="0" y="0" width="60" height="24" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+            <rect x="52" y="-10" width="20" height="34" rx="3" fill="var(--color-primary)" opacity="0.85" />
+            <circle cx="10" cy="26" r="4" fill="var(--color-foreground)" opacity="0.7" />
+            <circle cx="24" cy="26" r="4" fill="var(--color-foreground)" opacity="0.7" />
+            <circle cx="55" cy="26" r="4" fill="var(--color-foreground)" opacity="0.7" />
+            <animateTransform attributeName="transform" type="translate" values="560,100; 780,100" dur="9s" repeatCount="indefinite" />
+            <animate attributeName="opacity" values="1;1;0" dur="9s" repeatCount="indefinite" />
+          </g>
+        </g>
+      )}
+
+      {/* belt travellers */}
       <g>
         <circle r="3" fill="var(--color-flow)">
           <animate attributeName="cx" from="60" to="740" dur="4s" repeatCount="indefinite" />
@@ -837,32 +1078,57 @@ function ProductionRiver() {
   );
 }
 
-function RiverLane({ name, speed, tone, w }:
+function RiverLane({ name, speed, tone, w: _w }:
   { name: string; speed: number; tone: "ok" | "warn" | "crit"; w: number }) {
   const color = tone === "ok" ? "var(--color-ok)" : tone === "warn" ? "var(--color-warn)" : "var(--color-crit)";
+  const kinds: Array<"roll" | "bundle" | "garment" | "carton" | "container"> =
+    ["roll", "bundle", "garment", "garment", "carton", "container"];
   return (
     <div className="relative h-16 overflow-hidden">
-      <div className="absolute inset-y-0 left-4 flex items-center gap-2 text-xs">
+      <div className="absolute inset-y-0 left-4 z-10 flex items-center gap-2 text-xs bg-gradient-to-r from-surface via-surface/90 to-transparent pr-6">
         <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
         <span className="font-medium">{name}</span>
       </div>
-      <div className="absolute inset-y-0 right-4 flex items-center font-mono text-[11px] text-muted-foreground tabular-nums">
+      <div className="absolute inset-y-0 right-4 z-10 flex items-center font-mono text-[11px] text-muted-foreground tabular-nums bg-gradient-to-l from-surface via-surface/90 to-transparent pl-6">
         {speed < 20 ? "flowing" : speed < 30 ? "slowing" : "blocked"} · {100 - speed}% pace
       </div>
 
-      {/* stream */}
-      <div className="pointer-events-none absolute inset-x-32 top-1/2 h-6 -translate-y-1/2 overflow-hidden rounded-full border border-border/70 bg-surface-2/50">
-        <div
-          className="absolute inset-y-0 flex items-center gap-2 animate-river"
-          style={{ animationDuration: `${speed}s`, opacity: 0.9 }}
-        >
-          {Array.from({ length: 40 }).map((_, i) => (
-            <span key={i} className="block h-3 rounded-full"
-                  style={{ width: `${w + (i % 3) * 8}px`, background: `linear-gradient(90deg, transparent, ${color}, transparent)` }} />
+      <div className="pointer-events-none absolute inset-x-40 top-1/2 h-10 -translate-y-1/2 overflow-hidden">
+        <div className="absolute inset-y-0 flex items-center gap-7 animate-river" style={{ animationDuration: `${speed}s` }}>
+          {Array.from({ length: 28 }).map((_, i) => (
+            <FlowGlyph key={i} kind={kinds[i % kinds.length]} color={color} />
           ))}
         </div>
       </div>
     </div>
+  );
+}
+
+function FlowGlyph({ kind, color }: { kind: "roll" | "bundle" | "garment" | "carton" | "container"; color: string }) {
+  return (
+    <svg width="30" height="22" viewBox="0 0 30 22" style={{ color }} className="shrink-0">
+      {kind === "roll" && (<>
+        <ellipse cx="12" cy="11" rx="10" ry="4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <line x1="2" y1="11" x2="22" y2="11" stroke="currentColor" strokeWidth="1" opacity="0.7" />
+        <ellipse cx="22" cy="11" rx="2.5" ry="4.5" fill="currentColor" opacity="0.35" />
+      </>)}
+      {kind === "bundle" && (<>
+        <rect x="3" y="6" width="22" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <line x1="3" y1="11.5" x2="25" y2="11.5" stroke="currentColor" strokeWidth="0.8" />
+        <line x1="14" y1="6" x2="14" y2="17" stroke="currentColor" strokeWidth="0.8" />
+      </>)}
+      {kind === "garment" && (
+        <path d="M 4 6 L 10 3 L 15 8 L 20 3 L 26 6 L 24 20 L 6 20 Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+      )}
+      {kind === "carton" && (<>
+        <rect x="4" y="4" width="22" height="15" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        <line x1="15" y1="4" x2="15" y2="19" stroke="currentColor" strokeWidth="0.8" />
+      </>)}
+      {kind === "container" && (<>
+        <rect x="2" y="5" width="26" height="13" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
+        {[7, 12, 17, 22].map((x) => <line key={x} x1={x} y1="5" x2={x} y2="18" stroke="currentColor" strokeWidth="0.7" />)}
+      </>)}
+    </svg>
   );
 }
 
@@ -878,10 +1144,24 @@ function FactoryMatrix() {
       <div className="grid grid-cols-1 gap-0 md:grid-cols-5">
         {FACTORIES.map((f, i) => {
           const active = i === sel;
+          const health = f.eff >= 90 ? "var(--color-ok)" : f.eff >= 86 ? "var(--color-warn)" : "var(--color-crit)";
           return (
             <button key={f.name} onClick={() => setSel(i)}
               className={`relative flex flex-col gap-2 border-border p-4 text-left transition md:border-r last:border-r-0 border-t md:border-t-0
                 ${active ? "bg-surface-2" : "hover:bg-surface-2/60"}`}>
+              {/* mini isometric building */}
+              <svg viewBox="0 0 120 60" className="h-14 w-full">
+                <path d="M 20 20 L 40 6 L 100 6 L 80 20 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" strokeWidth="0.6" />
+                <rect x="20" y="20" width="60" height="34" fill="var(--color-surface-2)" stroke={active ? "var(--color-primary)" : "var(--color-border)"} />
+                {Array.from({ length: 4 }).map((_, w) => (
+                  <rect key={w} x={26 + w*13} y={26} width="8" height="6" fill={health}>
+                    <animate attributeName="opacity" values="0.25;0.85;0.25" dur={`${2.2+w*0.35}s`} repeatCount="indefinite" begin={`${w*0.3}s`} />
+                  </rect>
+                ))}
+                <rect x="26" y="38" width="48" height="4" fill="var(--color-surface-3)" />
+                <rect x="46" y="44" width="10" height="10" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+                <circle cx="94" cy="18" r="2.5" fill={health} className="animate-pulse-soft" />
+              </svg>
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
                 <MapPin className="h-3 w-3" /> {f.city}
               </div>
@@ -920,6 +1200,16 @@ function FactoryMatrix() {
 /* ================================================================== */
 
 function WorkforceIntelligence() {
+  const dots = useMemo(() => {
+    const arr: string[] = [];
+    let x = 987654321 >>> 0;
+    for (let i = 0; i < 300; i++) {
+      x = (x * 1664525 + 1013904223) >>> 0;
+      const p = (x >>> 8) % 100;
+      arr.push(p < 82 ? "ok" : p < 90 ? "warn" : p < 94 ? "ai" : "crit");
+    }
+    return arr;
+  }, []);
   return (
     <div id="workforce" className="col-span-12 lg:col-span-5 rounded-2xl border border-border bg-surface">
       <SectionHead eyebrow="Workforce Intelligence" title="18,420 operators · balanced by AI" aside="Live roster" />
@@ -928,7 +1218,36 @@ function WorkforceIntelligence() {
         <RosterStat label="Absent"   value="412"    tone="warn" />
         <RosterStat label="Late"     value="168"    tone="warn" />
       </div>
-      <div className="mt-5 grid grid-cols-3 gap-3 px-5">
+
+      {/* Operator swarm — 300 dots representing the shop floor */}
+      <div className="mx-5 mt-5 rounded-xl border border-border bg-surface-2/40 p-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+          <span>Operator floor · live</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-ok" />Working</span>
+            <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-warn" />Idle</span>
+            <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-ai" />Training</span>
+            <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-crit" />Absent</span>
+          </div>
+        </div>
+        <div className="grid gap-[3px]" style={{ gridTemplateColumns: "repeat(30, minmax(0, 1fr))" }}>
+          {dots.map((k, i) => {
+            const cls = k === "ok" ? "bg-ok" : k === "warn" ? "bg-warn" : k === "ai" ? "bg-ai" : "bg-crit";
+            return (
+              <span
+                key={i}
+                className={`aspect-square rounded-[2px] ${cls}`}
+                style={{
+                  opacity: 0.85,
+                  animation: k === "ok" ? `pulse-soft ${2 + (i % 6) * 0.3}s ease-in-out ${(i % 11) * 0.1}s infinite` : undefined,
+                }}
+              />
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="mt-4 grid grid-cols-3 gap-3 px-5">
         <RosterStat label="Overtime" value="1,240" />
         <RosterStat label="On break" value="620" />
         <RosterStat label="Idle"     value="94" tone="crit" />
@@ -969,34 +1288,49 @@ function RosterStat({ label, value, tone }: { label: string; value: string; tone
 function MachineHealth() {
   return (
     <div id="machines" className="col-span-12 lg:col-span-4 rounded-2xl border border-border bg-surface">
-      <SectionHead eyebrow="Machine Health" title="Predictive, not reactive" aside="Failure risk in next 24h" />
-      <ul className="divide-y divide-border">
-        {MACHINES.map((m) => (
-          <li key={m.id} className="flex items-center gap-3 px-5 py-3">
-            <div className={`grid h-8 w-8 place-items-center rounded-md border ${
-              m.state === "run" ? "border-ok/40 bg-ok/10 text-ok"
-              : m.state === "warn" ? "border-warn/40 bg-warn/10 text-warn"
-              : "border-crit/40 bg-crit/10 text-crit"
-            }`}>
-              <Wrench className="h-3.5 w-3.5" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{m.name}</div>
-              <div className="font-mono text-[11px] text-muted-foreground">{m.id}</div>
-            </div>
-            <div className="text-right">
-              <div className={`text-[10px] uppercase tracking-widest ${
-                m.state === "run" ? "text-ok" : m.state === "warn" ? "text-warn" : "text-crit"
-              }`}>
-                {m.state === "run" ? "Running" : m.state === "warn" ? "Warning" : "Critical"}
+      <SectionHead eyebrow="Machine Health" title="Predictive, not reactive" aside="Failure risk · 24h" />
+      <div className="grid grid-cols-4 gap-2 p-4">
+        {MACHINES.map((m) => {
+          const c = m.state === "run" ? "var(--color-ok)" : m.state === "warn" ? "var(--color-warn)" : "var(--color-crit)";
+          return (
+            <div key={m.id} className="group relative aspect-square overflow-visible rounded-lg border border-border bg-surface-2/50 p-2 transition hover:bg-surface-2">
+              <div className="pointer-events-none absolute inset-0 rounded-lg opacity-40"
+                   style={{ background: `radial-gradient(circle at 50% 60%, ${c}, transparent 60%)` }} />
+              <svg viewBox="0 0 40 40" className="relative h-full w-full">
+                <rect x="6" y="14" width="28" height="20" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+                <rect x="10" y="8" width="20" height="8" rx="1" fill="var(--color-surface-3)" stroke="var(--color-border)" />
+                <circle cx="20" cy="24" r="4.5" fill={c} className={m.state !== "crit" ? "animate-pulse-soft" : ""} opacity="0.95" />
+                <rect x="8" y="35" width="24" height="2" fill="var(--color-border)" />
+                {m.state === "crit" && (
+                  <circle cx="20" cy="24" r="8" fill="none" stroke={c} strokeWidth="1.2" className="animate-ping-soft" />
+                )}
+              </svg>
+              <div className="pointer-events-none absolute inset-x-1 bottom-1">
+                <div className="truncate font-mono text-[9px] text-muted-foreground">{m.id}</div>
               </div>
-              <div className="font-mono text-xs text-muted-foreground tabular-nums">
-                {m.state === "run" ? `${m.hrs}h to service` : m.state === "warn" ? `~${m.hrs}h` : `${m.hrs}h left`}
+              {/* hover tooltip */}
+              <div className="pointer-events-none absolute left-1/2 top-0 z-20 w-44 -translate-x-1/2 -translate-y-full rounded-md border border-border bg-popover p-2 text-left text-[10px] text-popover-foreground opacity-0 shadow-lg transition group-hover:opacity-100">
+                <div className="flex items-center justify-between">
+                  <span className="font-medium">{m.name}</span>
+                  <span style={{ color: c }}>{m.state === "run" ? "Running" : m.state === "warn" ? "Warning" : "Critical"}</span>
+                </div>
+                <div className="mt-1 grid grid-cols-2 gap-1 text-muted-foreground">
+                  <div>Temp<div className="font-mono text-foreground">{m.state === "crit" ? "94°C" : m.state === "warn" ? "72°C" : "58°C"}</div></div>
+                  <div>Util<div className="font-mono text-foreground">{m.state === "crit" ? "22%" : m.state === "warn" ? "68%" : "88%"}</div></div>
+                  <div>Life<div className="font-mono text-foreground">{m.hrs}h</div></div>
+                  <div>Op<div className="font-mono text-foreground">{m.id.slice(-3)}</div></div>
+                </div>
               </div>
             </div>
-          </li>
-        ))}
-      </ul>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-3 border-t border-border px-4 py-3 text-[10px] uppercase tracking-widest text-muted-foreground">
+        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-ok" /> Healthy</span>
+        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-warn" /> Warning</span>
+        <span className="flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-crit" /> Critical</span>
+        <span className="ml-auto flex items-center gap-1 normal-case tracking-normal"><Wrench className="h-3 w-3" /> hover for detail</span>
+      </div>
     </div>
   );
 }
