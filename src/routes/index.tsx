@@ -704,238 +704,568 @@ function UtilizationSpark({ seed }: { seed: string }) {
 
 /* ============ Isometric twin per stage (SVG) ============ */
 
+/* ---------- Isometric primitives (shared across dioramas) ---------- */
+/* Isometric axes: x → (1, 0.5), y → (-1, 0.5), z (height) → (0, -1) */
+const ISO = { ax: 1, ay: 0.5, bx: -1, by: 0.5 };
+function iso(x: number, y: number, z = 0) {
+  return { x: x * ISO.ax + y * ISO.bx, y: x * ISO.ay + y * ISO.by - z };
+}
+function P(pts: Array<[number, number, number?]>) {
+  return pts.map(([x, y, z]) => { const p = iso(x, y, z ?? 0); return `${p.x},${p.y}`; }).join(" ");
+}
+/** Isometric rectangular box (footprint w×d, height h) placed with front-left corner at (x,y). */
+function IsoBox({
+  x, y, w, d, h, top = "var(--color-surface-3)", left = "var(--color-surface-2)", right = "var(--color-surface)",
+  stroke = "var(--color-border)", opacity = 1,
+}: { x: number; y: number; w: number; d: number; h: number; top?: string; left?: string; right?: string; stroke?: string; opacity?: number }) {
+  const A = iso(x, y, 0), B = iso(x + w, y, 0), C = iso(x + w, y + d, 0), D = iso(x, y + d, 0);
+  const A2 = iso(x, y, h), B2 = iso(x + w, y, h), C2 = iso(x + w, y + d, h), D2 = iso(x, y + d, h);
+  return (
+    <g opacity={opacity}>
+      <polygon points={`${D.x},${D.y} ${C.x},${C.y} ${C2.x},${C2.y} ${D2.x},${D2.y}`} fill={right} stroke={stroke} strokeWidth="0.6" />
+      <polygon points={`${A.x},${A.y} ${D.x},${D.y} ${D2.x},${D2.y} ${A2.x},${A2.y}`} fill={left} stroke={stroke} strokeWidth="0.6" />
+      <polygon points={`${A2.x},${A2.y} ${B2.x},${B2.y} ${C2.x},${C2.y} ${D2.x},${D2.y}`} fill={top} stroke={stroke} strokeWidth="0.6" />
+    </g>
+  );
+}
+/** Iso disc (cylinder top) used for tanks/drums. */
+function IsoCyl({ x, y, r, h, fill = "var(--color-surface-3)", side = "var(--color-surface-2)", stroke = "var(--color-border)" }:
+  { x: number; y: number; r: number; h: number; fill?: string; side?: string; stroke?: string }) {
+  const c0 = iso(x, y, 0), c1 = iso(x, y, h);
+  return (
+    <g>
+      <ellipse cx={c0.x} cy={c0.y} rx={r * 1.15} ry={r * 0.6} fill={side} stroke={stroke} strokeWidth="0.6" />
+      <rect x={c0.x - r * 1.15} y={c1.y} width={r * 2.3} height={c0.y - c1.y} fill={side} stroke={stroke} strokeWidth="0.6" />
+      <ellipse cx={c1.x} cy={c1.y} rx={r * 1.15} ry={r * 0.6} fill={fill} stroke={stroke} strokeWidth="0.6" />
+    </g>
+  );
+}
+
+/* ---------- Ground plate ---------- */
+function IsoFloor() {
+  return (
+    <g opacity="0.75">
+      <defs>
+        <pattern id="isoGrid" width="30" height="30" patternUnits="userSpaceOnUse" patternTransform="skewX(-30)">
+          <path d="M 30 0 L 0 0 0 30" fill="none" stroke="var(--color-grid)" strokeWidth="0.6" />
+        </pattern>
+      </defs>
+      <rect x="-800" y="-100" width="1600" height="600" fill="url(#isoGrid)" />
+    </g>
+  );
+}
+
+/* ================================================================== */
+/* Per-stage isometric dioramas                                         */
+/* ================================================================== */
+
 function IsoTwin({ stageKey }: { stageKey: StageKey }) {
   return (
-    <svg viewBox="0 0 800 240" className="h-full w-full">
+    <svg viewBox="-400 -40 800 320" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <defs>
-        <linearGradient id="metal2" x1="0" x2="1" y1="0" y2="1">
+        <linearGradient id="beltGrad" x1="0" x2="1" y1="0" y2="0">
           <stop offset="0" stopColor="var(--color-surface-3)" />
-          <stop offset="1" stopColor="var(--color-surface-2)" />
+          <stop offset="0.5" stopColor="var(--color-surface-2)" />
+          <stop offset="1" stopColor="var(--color-surface-3)" />
         </linearGradient>
-        <linearGradient id="accent2" x1="0" x2="1">
-          <stop offset="0" stopColor="var(--color-flow)" stopOpacity="0.9" />
-          <stop offset="1" stopColor="var(--color-flow)" stopOpacity="0.4" />
-        </linearGradient>
-        <radialGradient id="aiRing" cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0" stopColor="var(--color-ai)" stopOpacity="0.4" />
+        <radialGradient id="aiHalo" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="var(--color-ai)" stopOpacity="0.45" />
           <stop offset="1" stopColor="var(--color-ai)" stopOpacity="0" />
         </radialGradient>
+        <radialGradient id="copperHalo" cx="0.5" cy="0.5" r="0.5">
+          <stop offset="0" stopColor="var(--color-flow)" stopOpacity="0.5" />
+          <stop offset="1" stopColor="var(--color-flow)" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="fabricRoll" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0" stopColor="var(--color-flow)" stopOpacity="0.85" />
+          <stop offset="1" stopColor="var(--color-flow)" stopOpacity="0.35" />
+        </linearGradient>
+        <linearGradient id="steamGrad" x1="0" x2="0" y1="1" y2="0">
+          <stop offset="0" stopColor="var(--color-ai)" stopOpacity="0.5" />
+          <stop offset="1" stopColor="var(--color-ai)" stopOpacity="0" />
+        </linearGradient>
       </defs>
 
-      {/* iso floor grid */}
-      <g opacity="0.4">
-        {Array.from({ length: 14 }).map((_, i) => (
-          <line key={`h${i}`} x1={0} y1={40 + i * 16} x2={800} y2={40 + i * 16 - 40}
-                stroke="var(--color-border)" strokeWidth="0.6" />
-        ))}
-        {Array.from({ length: 20 }).map((_, i) => (
-          <line key={`v${i}`} x1={i * 44} y1={40} x2={i * 44 + 60} y2={220}
-                stroke="var(--color-border)" strokeWidth="0.6" />
-        ))}
-      </g>
+      <IsoFloor />
 
-      {/* belt */}
-      <g>
-        <rect x="60" y="140" width="680" height="26" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
-        <path d="M 60 153 H 740" stroke="url(#accent2)" strokeWidth="2" className="animate-flow-fast" />
-      </g>
+      {stageKey === "bonded" && <BondedDiorama />}
+      {stageKey === "inspection" && <InspectionDiorama />}
+      {stageKey === "cutting" && <CuttingDiorama />}
+      {stageKey === "sewing" && <SewingDiorama />}
+      {stageKey === "washing" && <WashingDiorama />}
+      {stageKey === "finishing" && <FinishingDiorama />}
+      {stageKey === "packing" && <PackingDiorama />}
+      {stageKey === "ctpat" && <CtpatDiorama />}
+    </svg>
+  );
+}
 
-      {stageKey === "bonded" && (
-        <g>
-          {[0,1,2,3].map(row => (
-            <g key={row} transform={`translate(${100 + row*160}, 50)`}>
-              <rect width="130" height="80" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
-              {[0,1,2].map(i => (
-                <ellipse key={i} cx={22 + i*40} cy={30} rx="14" ry="6" fill="var(--color-flow)" opacity="0.7" />
-              ))}
-              <rect x="6" y="52" width="118" height="4" fill="var(--color-border)" />
-              {[0,1,2].map(i => (
-                <ellipse key={`b${i}`} cx={22 + i*40} cy={64} rx="14" ry="6" fill="var(--color-flow)" opacity="0.5" />
-              ))}
-            </g>
-          ))}
-          {/* forklift shuttle */}
-          <g>
-            <rect x="0" y="0" width="26" height="14" rx="1" fill="var(--color-primary)" opacity="0.9" />
-            <rect x="22" y="-10" width="2" height="14" fill="var(--color-primary)" />
-            <rect x="24" y="-10" width="14" height="2" fill="var(--color-primary)" />
-            <ellipse cx="38" cy="-9" rx="8" ry="3.5" fill="var(--color-flow)" opacity="0.65" />
-            <circle cx="6" cy="16" r="2.5" fill="var(--color-foreground)" opacity="0.6" />
-            <circle cx="20" cy="16" r="2.5" fill="var(--color-foreground)" opacity="0.6" />
-            <animateTransform attributeName="transform" type="translate"
-              values="90,190; 640,190; 640,190; 90,190" keyTimes="0;0.45;0.55;1" dur="14s" repeatCount="indefinite" />
-          </g>
-        </g>
-      )}
-
-      {stageKey === "inspection" && (
-        <g>
-          {[0,1,2].map(i => (
-            <g key={i} transform={`translate(${140 + i*180}, 55)`}>
-              <rect width="150" height="75" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
-              <circle cx="20" cy="38" r="10" fill="var(--color-ai)" opacity="0.7" className="animate-pulse-soft" />
-              <rect x="40" y="20" width="100" height="35" rx="3" fill="var(--color-surface)" stroke="var(--color-border)" />
-              {/* defect heatmap dots on fabric */}
-              <circle cx="60" cy="37" r="3" fill="var(--color-crit)" opacity="0.65" />
-              <circle cx="95" cy="42" r="4" fill="var(--color-warn)" opacity="0.55" />
-              <circle cx="120" cy="32" r="2" fill="var(--color-crit)" opacity="0.65" />
-              <path d="M 40 55 L 140 55" stroke="var(--color-flow)" strokeWidth="2" className="animate-flow" />
-            </g>
-          ))}
-          {/* reject branch */}
-          <path d="M 700 90 Q 740 120 720 155" stroke="var(--color-crit)" strokeWidth="1.5" fill="none" strokeDasharray="4 3" opacity="0.7" />
-          <text x="730" y="170" fontSize="9" fontFamily="var(--font-mono)" fill="var(--color-crit)">reject</text>
-        </g>
-      )}
-
-      {stageKey === "cutting" && (
-        <g>
-          <rect x="80" y="70" width="500" height="60" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
-          <path d="M 80 100 H 580" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow" />
-          <g transform="translate(300, 45)">
-            <rect width="90" height="45" rx="6" fill="var(--color-primary)" opacity="0.9" />
-            <rect x="15" y="48" width="60" height="4" rx="2" fill="var(--color-primary)" opacity="0.4" />
-            <circle cx="45" cy="22" r="14" fill="none" stroke="var(--color-primary-foreground)" strokeWidth="1" strokeDasharray="3 3" className="animate-flow" />
-          </g>
-          {/* AI recommendation aura on cutter */}
-          <circle cx="345" cy="72" r="72" fill="url(#aiRing)" />
-          {/* bundle outputs */}
-          {[0,1,2].map(i => (
-            <rect key={i} width="14" height="10" rx="1" fill="var(--color-flow)" opacity="0.85">
-              <animate attributeName="x" values="580;740" dur="3s" begin={`${-i*1}s`} repeatCount="indefinite" />
-              <animate attributeName="y" values="150;150" dur="3s" begin={`${-i*1}s`} repeatCount="indefinite" />
-            </rect>
-          ))}
-          {/* waste bin */}
-          <g transform="translate(610, 88)">
-            <path d="M 0 0 L 42 0 L 36 42 L 6 42 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-            <ellipse cx="21" cy="0" rx="21" ry="4" fill="var(--color-warn)" opacity="0.4" />
-          </g>
-        </g>
-      )}
-
-      {stageKey === "sewing" && (
-        <g>
-          {Array.from({ length: 8 }).map((_, i) => {
-            const idle = i === 4;
+/* ---------- Bonded Warehouse ---------- */
+function BondedDiorama() {
+  // Storage racks with fabric rolls, forklift shuttle, loading dock w/ container
+  return (
+    <g>
+      {/* Racks with fabric rolls */}
+      {[0, 1, 2].map((row) => (
+        <g key={row}>
+          {/* Rack shelf frame */}
+          <IsoBox x={-120} y={-40 + row * 55} w={180} d={22} h={4} top="var(--color-surface-2)" />
+          <IsoBox x={-120} y={-40 + row * 55} w={4} d={22} h={40} />
+          <IsoBox x={56} y={-40 + row * 55} w={4} d={22} h={40} />
+          {/* Fabric rolls on shelf */}
+          {[0, 1, 2, 3, 4].map((i) => {
+            const cx = -110 + i * 35, cy = -30 + row * 55;
+            const a = iso(cx, cy, 8), b = iso(cx + 28, cy, 8), a2 = iso(cx, cy, 22), b2 = iso(cx + 28, cy, 22);
             return (
-              <g key={i} transform={`translate(${90 + i * 82}, 45)`}>
-                <rect width="60" height="90" rx="6" fill="url(#metal2)" stroke={idle ? "var(--color-warn)" : "var(--color-border)"} />
-                {[0,1,2].map(k => (
-                  <circle key={k} cx={12 + k*18} cy="18" r="3.5"
-                    fill={idle ? "var(--color-warn)" : "var(--color-flow)"} opacity={idle ? "0.5" : "0.9"}
-                    className={idle ? "" : "animate-pulse-soft"}
-                    style={{ animationDelay: `${(i*3+k)*0.15}s` }} />
-                ))}
-                <line x1="6" y1="38" x2="54" y2="38" stroke="var(--color-border)" strokeWidth="0.8" />
-                <rect width="10" height="6" rx="1" fill="var(--color-flow)" opacity="0.9">
-                  <animate attributeName="x" values="6;44" dur={idle ? "7s" : "2.4s"} repeatCount="indefinite" />
-                  <animate attributeName="y" values="60;60" dur={idle ? "7s" : "2.4s"} repeatCount="indefinite" />
-                </rect>
-                <text x="30" y="82" textAnchor="middle" fontSize="7" fontFamily="var(--font-mono)" fill="var(--color-muted-foreground)">L{i+1}</text>
+              <g key={i}>
+                <polygon points={`${a.x},${a.y} ${b.x},${b.y} ${b2.x},${b2.y} ${a2.x},${a2.y}`} fill="url(#fabricRoll)" stroke="var(--color-border)" strokeWidth="0.5" />
+                <ellipse cx={a2.x} cy={a2.y - 3} rx="4" ry="7" fill="var(--color-flow)" opacity="0.9" transform={`rotate(-30 ${a2.x} ${a2.y - 3})`}>
+                  <animateTransform attributeName="transform" type="rotate" from={`0 ${a2.x} ${a2.y}`} to={`360 ${a2.x} ${a2.y}`} dur={`${8 + i}s`} repeatCount="indefinite" />
+                </ellipse>
               </g>
             );
           })}
-          {/* AI ring around idle line */}
-          <circle cx={90 + 82*4 + 30} cy={90} r={62} fill="url(#aiRing)" />
         </g>
-      )}
+      ))}
 
-      {stageKey === "washing" && (
-        <g>
-          {[0,1,2,3].map(i => (
-            <g key={i} transform={`translate(${120 + i*150}, 55)`}>
-              <rect width="120" height="80" rx="10" fill="url(#metal2)" stroke="var(--color-border)" />
-              <circle cx="60" cy="42" r="26" fill="none" stroke="var(--color-ai)" strokeWidth="2" strokeDasharray="6 4" className="animate-flow" />
-              <circle cx="60" cy="42" r="16" fill="var(--color-ai)" opacity="0.25" />
-              {[0,1,2].map(k => (
-                <circle key={k} cx={40 + k*20} r="4" fill="var(--color-ai)" opacity="0.3">
-                  <animate attributeName="cy" values="0;-16;-32" dur={`${2.5 + k*0.4}s`} begin={`${-i*0.4-k*0.6}s`} repeatCount="indefinite" />
-                  <animate attributeName="opacity" values="0;0.45;0" dur={`${2.5 + k*0.4}s`} begin={`${-i*0.4-k*0.6}s`} repeatCount="indefinite" />
-                </circle>
-              ))}
-              <circle cx="60" cy="82" r="2" fill="var(--color-ai)" opacity="0.7">
-                <animate attributeName="cy" values="82;100" dur="1.4s" repeatCount="indefinite" begin={`${-i*0.3}s`} />
-                <animate attributeName="opacity" values="0.7;0" dur="1.4s" repeatCount="indefinite" begin={`${-i*0.3}s`} />
-              </circle>
-            </g>
-          ))}
+      {/* Loading dock + container */}
+      <IsoBox x={80} y={80} w={110} d={70} h={35} top="var(--color-primary)" left="color-mix(in oklab, var(--color-primary) 65%, black)" right="color-mix(in oklab, var(--color-primary) 78%, black)" />
+      {/* Container corrugations */}
+      {Array.from({ length: 10 }).map((_, i) => {
+        const a = iso(80, 80 + i * 7, 4), b = iso(80, 80 + i * 7, 32);
+        return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="color-mix(in oklab, var(--color-primary) 40%, black)" strokeWidth="0.4" />;
+      })}
+      {/* Dock ramp */}
+      <IsoBox x={-40} y={90} w={120} d={50} h={4} top="var(--color-surface-2)" />
+
+      {/* Pallets stack */}
+      {[0, 1].map((i) => (
+        <g key={i} transform={`translate(${-20 + i * 42}, 0)`}>
+          <IsoBox x={-40} y={130} w={26} d={18} h={4} top="var(--color-warn)" opacity={0.85} />
+          <IsoBox x={-40} y={130} w={26} d={18} h={14} top="var(--color-surface-3)" opacity={0.9} />
         </g>
-      )}
+      ))}
 
-      {stageKey === "finishing" && (
-        <g>
-          {[0,1,2,3,4,5].map(i => (
-            <g key={i} transform={`translate(${110 + i * 100}, 55)`}>
-              <rect width="80" height="55" rx="4" fill="url(#metal2)" stroke="var(--color-border)" />
-              <path d="M 15 22 L 55 22 L 62 34 L 8 34 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-              <circle cx="35" cy="18" r="3" fill="var(--color-flow)" className="animate-pulse-soft" />
-              <circle cx="35" cy="14" r="2" fill="var(--color-ai)" opacity="0.3">
-                <animate attributeName="cy" values="14;-6" dur="2.4s" begin={`${-i*0.3}s`} repeatCount="indefinite" />
-                <animate attributeName="opacity" values="0.4;0" dur="2.4s" begin={`${-i*0.3}s`} repeatCount="indefinite" />
-              </circle>
-            </g>
-          ))}
-          <path d="M 700 128 Q 730 165 700 200" stroke="var(--color-crit)" strokeWidth="1.5" fill="none" strokeDasharray="4 3" opacity="0.7" />
-          <text x="712" y="212" fontSize="9" fontFamily="var(--font-mono)" fill="var(--color-crit)">repair</text>
-        </g>
-      )}
-
-      {stageKey === "packing" && (
-        <g>
-          <rect x="80" y="128" width="600" height="14" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-          {Array.from({ length: 14 }).map((_, i) => (
-            <g key={i} transform={`translate(${100 + (i%7)*80}, ${58 + Math.floor(i/7)*32})`}
-               style={{ transformBox: "fill-box", transformOrigin: "center bottom", animation: `bar-grow 800ms ${i*90}ms both ease-out` }}>
-              <rect width="60" height="30" rx="2" fill="url(#metal2)" stroke="var(--color-border)" />
-              <line x1="30" y1="0" x2="30" y2="30" stroke="var(--color-border)" strokeWidth="0.5" />
-              <line x1="0" y1="15" x2="60" y2="15" stroke="var(--color-border)" strokeWidth="0.5" />
-            </g>
-          ))}
-        </g>
-      )}
-
-      {stageKey === "ctpat" && (
-        <g>
-          <g transform="translate(120, 55)">
-            <rect width="320" height="80" rx="6" fill="url(#metal2)" stroke="var(--color-border)" />
-            {[0,1,2].map(i => (
-              <g key={i} transform={`translate(${16 + i*100}, 22)`}>
-                <rect width="80" height="40" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-                <rect width="80" height="6" fill={i === 2 ? "var(--color-crit)" : "var(--color-flow)"} opacity="0.55" />
-                <circle cx="70" cy="20" r="3" fill={i === 2 ? "var(--color-crit)" : "var(--color-ok)"} className="animate-pulse-soft" />
-              </g>
-            ))}
-          </g>
-          <g transform="translate(470, 60)">
-            <rect x="0" y="0" width="6" height="70" fill="var(--color-border)" />
-            <rect x="60" y="0" width="6" height="70" fill="var(--color-border)" />
-            <rect x="0" y="0" width="66" height="8" fill="var(--color-primary)" opacity="0.7" />
-          </g>
-          <g>
-            <rect x="0" y="0" width="60" height="24" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-            <rect x="52" y="-10" width="20" height="34" rx="3" fill="var(--color-primary)" opacity="0.85" />
-            <circle cx="10" cy="26" r="4" fill="var(--color-foreground)" opacity="0.7" />
-            <circle cx="24" cy="26" r="4" fill="var(--color-foreground)" opacity="0.7" />
-            <circle cx="55" cy="26" r="4" fill="var(--color-foreground)" opacity="0.7" />
-            <animateTransform attributeName="transform" type="translate" values="560,100; 780,100" dur="9s" repeatCount="indefinite" />
-            <animate attributeName="opacity" values="1;1;0" dur="9s" repeatCount="indefinite" />
-          </g>
-        </g>
-      )}
-
-      {/* belt travellers */}
+      {/* Forklift shuttling */}
       <g>
-        <circle r="3" fill="var(--color-flow)">
-          <animate attributeName="cx" from="60" to="740" dur="4s" repeatCount="indefinite" />
-          <animate attributeName="cy" values="153;150;153" dur="4s" repeatCount="indefinite" />
-        </circle>
-        <circle r="3" fill="var(--color-ai)" opacity="0.8">
-          <animate attributeName="cx" from="60" to="740" dur="6s" begin="-2s" repeatCount="indefinite" />
-          <animate attributeName="cy" values="153;156;153" dur="6s" begin="-2s" repeatCount="indefinite" />
-        </circle>
+        <g transform="translate(0,0)">
+          {/* body */}
+          <IsoBox x={0} y={0} w={22} d={14} h={12} top="var(--color-primary)" left="color-mix(in oklab, var(--color-primary) 60%, black)" right="color-mix(in oklab, var(--color-primary) 75%, black)" />
+          {/* mast */}
+          <IsoBox x={20} y={2} w={2} d={10} h={26} top="var(--color-primary-foreground)" />
+          {/* forks */}
+          {(() => { const a = iso(22, 3, 4), b = iso(34, 3, 4); return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-primary-foreground)" strokeWidth="1.5" />; })()}
+          {(() => { const a = iso(22, 11, 4), b = iso(34, 11, 4); return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-primary-foreground)" strokeWidth="1.5" />; })()}
+          {/* carried pallet with fabric */}
+          <IsoBox x={26} y={2} w={10} d={10} h={4} top="var(--color-warn)" opacity={0.9} />
+          <IsoBox x={26} y={2} w={10} d={10} h={10} top="var(--color-flow)" opacity={0.75} />
+          <animateTransform attributeName="transform" type="translate" values="-120,120; 80,120; 80,120; -120,120" keyTimes="0;0.45;0.55;1" dur="14s" repeatCount="indefinite" />
+        </g>
       </g>
-    </svg>
+
+      {/* Scanner arch (customs inspection) */}
+      <g>
+        <IsoBox x={-160} y={60} w={4} d={28} h={44} top="var(--color-surface-3)" />
+        <IsoBox x={-160} y={84} w={4} d={4} h={44} top="var(--color-surface-3)" />
+        <IsoBox x={-160} y={60} w={4} d={4} h={44} top="var(--color-surface-3)" />
+        {(() => { const a = iso(-158, 62, 44), b = iso(-158, 86, 44); return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-ai)" strokeWidth="2" opacity="0.7" className="animate-pulse-soft" />; })()}
+      </g>
+
+      {/* AI halo on rack row (fabric low) */}
+      <circle cx={-40} cy={35} r="70" fill="url(#copperHalo)" />
+    </g>
+  );
+}
+
+/* ---------- Fabric Inspection ---------- */
+function InspectionDiorama() {
+  return (
+    <g>
+      {/* 3 inspection frames with unrolling fabric */}
+      {[0, 1, 2].map((i) => {
+        const ox = -180 + i * 130, oy = -10;
+        return (
+          <g key={i}>
+            {/* Machine base */}
+            <IsoBox x={ox} y={oy} w={90} d={40} h={18} top="var(--color-surface-2)" />
+            {/* Feed roll */}
+            <g>
+              {(() => {
+                const a = iso(ox + 5, oy + 5, 18), b = iso(ox + 5, oy + 35, 18);
+                const a2 = iso(ox + 5, oy + 5, 34), b2 = iso(ox + 5, oy + 35, 34);
+                return <polygon points={`${a.x},${a.y} ${b.x},${b.y} ${b2.x},${b2.y} ${a2.x},${a2.y}`} fill="url(#fabricRoll)" stroke="var(--color-border)" strokeWidth="0.5" />;
+              })()}
+            </g>
+            {/* Inspection light bar */}
+            <IsoBox x={ox + 20} y={oy + 8} w={4} d={26} h={38} top="var(--color-ai)" opacity={0.9} />
+            {(() => {
+              const a = iso(ox + 22, oy + 10, 38), b = iso(ox + 22, oy + 34, 38);
+              return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-ai)" strokeWidth="3" opacity="0.85" className="animate-pulse-soft" />;
+            })()}
+            {/* Fabric sheet flowing across the light table */}
+            {(() => {
+              const a = iso(ox + 8, oy + 8, 18), b = iso(ox + 82, oy + 8, 18), c = iso(ox + 82, oy + 32, 18), d = iso(ox + 8, oy + 32, 18);
+              return (
+                <>
+                  <polygon points={`${a.x},${a.y} ${b.x},${b.y} ${c.x},${c.y} ${d.x},${d.y}`} fill="color-mix(in oklab, var(--color-flow) 55%, var(--color-surface-2))" opacity="0.75" />
+                  <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-flow)" strokeWidth="1" strokeDasharray="6 4" opacity="0.9">
+                    <animate attributeName="stroke-dashoffset" from="0" to="-40" dur="2s" repeatCount="indefinite" />
+                  </line>
+                </>
+              );
+            })()}
+            {/* defect marks */}
+            {(() => {
+              const p1 = iso(ox + 30, oy + 18, 18), p2 = iso(ox + 55, oy + 26, 18), p3 = iso(ox + 68, oy + 14, 18);
+              return (
+                <g>
+                  <circle cx={p1.x} cy={p1.y} r="2.5" fill="var(--color-crit)" opacity="0.9" />
+                  <circle cx={p2.x} cy={p2.y} r="2" fill="var(--color-warn)" opacity="0.85" />
+                  <circle cx={p3.x} cy={p3.y} r="2.5" fill="var(--color-crit)" opacity="0.9" />
+                </g>
+              );
+            })()}
+            {/* Take-up roll */}
+            {(() => {
+              const a = iso(ox + 82, oy + 5, 18), b = iso(ox + 82, oy + 35, 18);
+              const a2 = iso(ox + 82, oy + 5, 30), b2 = iso(ox + 82, oy + 35, 30);
+              return <polygon points={`${a.x},${a.y} ${b.x},${b.y} ${b2.x},${b2.y} ${a2.x},${a2.y}`} fill="var(--color-surface-3)" stroke="var(--color-border)" strokeWidth="0.5" />;
+            })()}
+            {/* Control panel */}
+            <IsoBox x={ox + 60} y={oy + 42} w={26} d={6} h={16} top="var(--color-surface-3)" />
+            {(() => { const p = iso(ox + 65, oy + 45, 24); return <circle cx={p.x} cy={p.y} r="1.5" fill="var(--color-ok)" className="animate-pulse-soft" />; })()}
+            {(() => { const p = iso(ox + 72, oy + 45, 24); return <circle cx={p.x} cy={p.y} r="1.5" fill="var(--color-warn)" />; })()}
+          </g>
+        );
+      })}
+      {/* Reject lane (splits off) */}
+      <IsoBox x={80} y={110} w={80} d={12} h={4} top="var(--color-crit)" opacity={0.55} />
+      <IsoBox x={80} y={80} w={80} d={12} h={4} top="var(--color-ok)" opacity={0.55} />
+    </g>
+  );
+}
+
+/* ---------- Cutting ---------- */
+function CuttingDiorama() {
+  return (
+    <g>
+      {/* Long cutting table */}
+      <IsoBox x={-220} y={-20} w={360} d={70} h={14} top="var(--color-surface-2)" />
+      {/* Spread fabric layers on table */}
+      {[0, 1, 2].map((i) => (
+        <IsoBox key={i} x={-215} y={-16 + i * 2} w={350} d={62} h={2} top="color-mix(in oklab, var(--color-flow) 50%, var(--color-surface-2))" opacity={0.75 - i * 0.1} />
+      ))}
+      {/* Marker (paper) with pattern outlines */}
+      {Array.from({ length: 22 }).map((_, i) => {
+        const gx = -210 + (i % 11) * 32;
+        const gy = -12 + Math.floor(i / 11) * 30;
+        const p = iso(gx, gy, 22);
+        return <rect key={i} x={p.x} y={p.y - 6} width="14" height="10" rx="1.5" fill="none" stroke="var(--color-ai)" strokeWidth="0.5" opacity="0.7" />;
+      })}
+      {/* Fabric feed roll at left */}
+      {(() => {
+        const a = iso(-238, -20, 14), b = iso(-238, 50, 14);
+        const a2 = iso(-238, -20, 34), b2 = iso(-238, 50, 34);
+        return <polygon points={`${a.x},${a.y} ${b.x},${b.y} ${b2.x},${b2.y} ${a2.x},${a2.y}`} fill="url(#fabricRoll)" stroke="var(--color-border)" strokeWidth="0.5" />;
+      })()}
+
+      {/* Auto-cutter gantry (bridge over table) */}
+      <g>
+        <IsoBox x={-40} y={-24} w={16} d={78} h={38} top="var(--color-primary)" left="color-mix(in oklab, var(--color-primary) 60%, black)" right="color-mix(in oklab, var(--color-primary) 75%, black)" />
+        {/* cutter head */}
+        <g>
+          {(() => { const p = iso(-32, 12, 38); return <circle cx={p.x} cy={p.y} r="4" fill="var(--color-primary-foreground)" />; })()}
+          {(() => { const p = iso(-32, 12, 38); return <circle cx={p.x} cy={p.y} r="2" fill="var(--color-flow)" className="animate-pulse-soft" />; })()}
+          <animateTransform attributeName="transform" type="translate" values="0,0; 0,-20; 0,20; 0,0" dur="4s" repeatCount="indefinite" />
+        </g>
+        {/* whole gantry glides slowly across table */}
+        <animateTransform attributeName="transform" type="translate" values="-140,0; 100,0; 100,0; -140,0" keyTimes="0;0.45;0.55;1" dur="12s" repeatCount="indefinite" />
+      </g>
+
+      {/* Bundle output cart */}
+      <g>
+        <IsoBox x={150} y={0} w={40} d={40} h={20} top="var(--color-surface-3)" />
+        {[0, 1, 2].map((i) => (
+          <IsoBox key={i} x={155 + (i % 2) * 15} y={5 + Math.floor(i / 2) * 15} w={12} d={12} h={8 + i * 3} top="var(--color-flow)" opacity={0.85} />
+        ))}
+      </g>
+
+      {/* Waste bin */}
+      <IsoBox x={210} y={-10} w={22} d={18} h={22} top="var(--color-warn)" opacity={0.65} />
+
+      {/* AI copper halo on cutter */}
+      <circle cx={-30} cy={-30} r="90" fill="url(#copperHalo)" />
+    </g>
+  );
+}
+
+/* ---------- Sewing (hero stage) ---------- */
+function SewingDiorama() {
+  return (
+    <g>
+      {/* Two long sewing lines, 6 stations each */}
+      {[0, 1].map((row) => (
+        <g key={row}>
+          {/* Line rail */}
+          <IsoBox x={-220} y={-20 + row * 70} w={440} d={6} h={3} top="var(--color-surface-3)" />
+          {Array.from({ length: 8 }).map((_, i) => {
+            const ox = -210 + i * 55, oy = -20 + row * 70;
+            const idle = row === 0 && i === 4;
+            return (
+              <g key={i}>
+                {/* Operator chair (small stool) */}
+                <IsoBox x={ox + 6} y={oy + 26} w={12} d={12} h={6} top="var(--color-surface-2)" />
+                {/* Operator body (torso) */}
+                <IsoBox x={ox + 8} y={oy + 28} w={8} d={8} h={16} top={idle ? "var(--color-warn)" : "var(--color-flow)"} opacity={0.85} />
+                {/* Sewing table */}
+                <IsoBox x={ox} y={oy} w={38} d={26} h={16} top="var(--color-surface-2)" />
+                {/* Machine head (Juki-style) */}
+                <IsoBox x={ox + 6} y={oy + 6} w={22} d={8} h={14} top="var(--color-surface-3)" />
+                {/* Arm curving over */}
+                <IsoBox x={ox + 6} y={oy + 6} w={4} d={8} h={22} top="var(--color-surface-3)" />
+                <IsoBox x={ox + 6} y={oy + 6} w={20} d={4} h={22} top="var(--color-surface-3)" />
+                {/* Needle head */}
+                {(() => {
+                  const p = iso(ox + 22, oy + 8, 22);
+                  return <circle cx={p.x} cy={p.y} r="2" fill={idle ? "var(--color-warn)" : "var(--color-flow)"} className={idle ? "" : "animate-pulse-soft"} style={{ animationDuration: `${0.3 + (i % 3) * 0.1}s`, animationDelay: `${i * 0.05}s` }} />;
+                })()}
+                {/* Indicator light */}
+                {(() => {
+                  const p = iso(ox + 30, oy + 10, 20);
+                  return <circle cx={p.x} cy={p.y} r="1.5" fill={idle ? "var(--color-crit)" : "var(--color-ok)"} className="animate-pulse-soft" />;
+                })()}
+                {/* Garment bundle on table */}
+                <IsoBox x={ox + 4} y={oy + 16} w={10} d={8} h={4} top="color-mix(in oklab, var(--color-flow) 60%, var(--color-surface))" opacity={0.9} />
+              </g>
+            );
+          })}
+        </g>
+      ))}
+
+      {/* Central bundle trolley shuttling between lines */}
+      <g>
+        <IsoBox x={0} y={0} w={26} d={20} h={10} top="var(--color-primary)" opacity={0.85} />
+        <IsoBox x={2} y={2} w={22} d={16} h={16} top="var(--color-flow)" opacity={0.8} />
+        <animateTransform attributeName="transform" type="translate" values="-200,32; 200,32; 200,32; -200,32" keyTimes="0;0.45;0.55;1" dur="18s" repeatCount="indefinite" />
+      </g>
+
+      {/* Supervisor desk end of line */}
+      <g>
+        <IsoBox x={230} y={0} w={36} d={26} h={12} top="var(--color-surface-2)" />
+        <IsoBox x={236} y={4} w={14} d={10} h={8} top="var(--color-ai)" opacity={0.8} />
+      </g>
+
+      {/* AI halo on idle station */}
+      <circle cx={-15} cy={-38} r="90" fill="url(#aiHalo)" />
+    </g>
+  );
+}
+
+/* ---------- Washing ---------- */
+function WashingDiorama() {
+  return (
+    <g>
+      {/* 4 industrial washer drums in a row */}
+      {[0, 1, 2, 3].map((i) => {
+        const ox = -180 + i * 100, oy = 0;
+        return (
+          <g key={i}>
+            {/* Base plinth */}
+            <IsoBox x={ox} y={oy} w={70} d={50} h={14} top="var(--color-surface-2)" />
+            {/* Drum shell (big cylinder lying on its side is complex; use upright cylinder) */}
+            <IsoCyl x={ox + 35} y={oy + 25} r={22} h={44} fill="var(--color-surface-3)" side="var(--color-surface-2)" />
+            {/* Porthole with animated tumbling rings */}
+            {(() => {
+              const c = iso(ox + 35, oy + 25, 32);
+              return (
+                <g>
+                  <circle cx={c.x} cy={c.y} r="12" fill="color-mix(in oklab, var(--color-ai) 25%, var(--color-surface))" stroke="var(--color-border)" />
+                  <circle cx={c.x} cy={c.y} r="9" fill="none" stroke="var(--color-ai)" strokeWidth="1" strokeDasharray="4 3" opacity="0.85">
+                    <animateTransform attributeName="transform" type="rotate" from={`0 ${c.x} ${c.y}`} to={`360 ${c.x} ${c.y}`} dur={`${3 + i * 0.6}s`} repeatCount="indefinite" />
+                  </circle>
+                  <circle cx={c.x} cy={c.y} r="5" fill="var(--color-ai)" opacity="0.55" />
+                </g>
+              );
+            })()}
+            {/* Steam plume rising */}
+            {[0, 1, 2].map((k) => (
+              <ellipse key={k} cx={iso(ox + 35, oy + 25, 60).x + (k - 1) * 4} cy={iso(ox + 35, oy + 25, 60).y}
+                rx="8" ry="4" fill="url(#steamGrad)">
+                <animate attributeName="cy" values={`${iso(ox + 35, oy + 25, 60).y};${iso(ox + 35, oy + 25, 60).y - 30}`} dur={`${2.4 + k * 0.4}s`} begin={`${-i * 0.4 - k * 0.6}s`} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0;0.7;0" dur={`${2.4 + k * 0.4}s`} begin={`${-i * 0.4 - k * 0.6}s`} repeatCount="indefinite" />
+              </ellipse>
+            ))}
+            {/* Control panel */}
+            <IsoBox x={ox + 4} y={oy + 4} w={12} d={8} h={16} top="var(--color-surface-3)" />
+            {(() => { const p = iso(ox + 8, oy + 6, 22); return <circle cx={p.x} cy={p.y} r="1.5" fill="var(--color-ok)" className="animate-pulse-soft" />; })()}
+          </g>
+        );
+      })}
+
+      {/* Chemical tank at far left */}
+      <IsoCyl x={-240} y={20} r={18} h={60} fill="var(--color-ai)" side="color-mix(in oklab, var(--color-ai) 60%, var(--color-surface))" />
+      {/* Steam pipe running along top */}
+      {(() => {
+        const a = iso(-220, 15, 74), b = iso(200, 15, 74);
+        return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-surface-3)" strokeWidth="4" />;
+      })()}
+      {(() => {
+        const a = iso(-220, 15, 74), b = iso(200, 15, 74);
+        return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-ai)" strokeWidth="1" strokeDasharray="4 6" opacity="0.7">
+          <animate attributeName="stroke-dashoffset" from="0" to="-40" dur="2s" repeatCount="indefinite" />
+        </line>;
+      })()}
+    </g>
+  );
+}
+
+/* ---------- Finishing ---------- */
+function FinishingDiorama() {
+  return (
+    <g>
+      {/* Row of ironing stations */}
+      {[0, 1, 2, 3, 4].map((i) => {
+        const ox = -200 + i * 90, oy = -10;
+        return (
+          <g key={i}>
+            {/* Ironing board (angled top) */}
+            <IsoBox x={ox} y={oy} w={60} d={26} h={18} top="var(--color-surface-2)" />
+            {/* Iron */}
+            <g>
+              <IsoBox x={ox + 15} y={oy + 8} w={16} d={10} h={8} top="var(--color-primary)" />
+              {/* steam puff */}
+              <ellipse cx={iso(ox + 23, oy + 13, 24).x} cy={iso(ox + 23, oy + 13, 24).y} rx="5" ry="2.5" fill="url(#steamGrad)">
+                <animate attributeName="cy" values={`${iso(ox + 23, oy + 13, 24).y};${iso(ox + 23, oy + 13, 40).y}`} dur={`${1.8 + (i % 3) * 0.4}s`} repeatCount="indefinite" />
+                <animate attributeName="opacity" values="0;0.7;0" dur={`${1.8 + (i % 3) * 0.4}s`} repeatCount="indefinite" />
+              </ellipse>
+              {/* iron slides */}
+              <animateTransform attributeName="transform" type="translate" values="0,0; 12,0; 0,0; -12,0; 0,0" dur={`${3 + (i % 2) * 0.6}s`} repeatCount="indefinite" />
+            </g>
+            {/* Garment on hanger stand behind */}
+            <IsoBox x={ox + 44} y={oy + 2} w={2} d={2} h={40} top="var(--color-surface-3)" />
+            {(() => {
+              const p = iso(ox + 45, oy + 3, 36);
+              return <path d={`M ${p.x - 8} ${p.y} q 8 -6 16 0 l -2 22 l -12 0 z`} fill="color-mix(in oklab, var(--color-flow) 55%, var(--color-surface-2))" opacity="0.85" stroke="var(--color-border)" strokeWidth="0.4" />;
+            })()}
+            {/* Operator */}
+            <IsoBox x={ox + 10} y={oy + 20} w={8} d={8} h={16} top="var(--color-flow)" opacity={0.85} />
+          </g>
+        );
+      })}
+      {/* QC / measurement table at right */}
+      <g>
+        <IsoBox x={230} y={-10} w={50} d={40} h={14} top="var(--color-surface-2)" />
+        {(() => {
+          const p = iso(240, 0, 14);
+          return <rect x={p.x} y={p.y - 3} width="30" height="6" fill="var(--color-ai)" opacity="0.7" />;
+        })()}
+      </g>
+    </g>
+  );
+}
+
+/* ---------- Packing ---------- */
+function PackingDiorama() {
+  return (
+    <g>
+      {/* Conveyor belt across middle */}
+      <IsoBox x={-260} y={20} w={520} d={22} h={6} top="url(#beltGrad)" left="var(--color-surface-2)" right="var(--color-surface-2)" />
+      {/* Belt direction dashes */}
+      {(() => {
+        const a = iso(-255, 31, 10), b = iso(255, 31, 10);
+        return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-flow)" strokeWidth="1.5" strokeDasharray="6 8">
+          <animate attributeName="stroke-dashoffset" from="0" to="-56" dur="1.8s" repeatCount="indefinite" />
+        </line>;
+      })()}
+      {/* Cartons moving on belt */}
+      {Array.from({ length: 6 }).map((_, i) => (
+        <g key={i}>
+          <g>
+            <IsoBox x={0} y={22} w={22} d={18} h={16} top="color-mix(in oklab, var(--color-flow) 45%, var(--color-surface-2))" left="color-mix(in oklab, var(--color-flow) 35%, var(--color-surface-2))" right="color-mix(in oklab, var(--color-flow) 40%, var(--color-surface-2))" />
+            {/* tape strip */}
+            {(() => { const p = iso(11, 22, 22); return <rect x={p.x - 6} y={p.y - 1} width="12" height="2" fill="var(--color-warn)" opacity="0.7" />; })()}
+            <animateTransform attributeName="transform" type="translate" values="-260,0; 260,0" dur="8s" begin={`${-i * 1.3}s`} repeatCount="indefinite" />
+          </g>
+        </g>
+      ))}
+      {/* Barcode scanner arch */}
+      <g>
+        <IsoBox x={-40} y={16} w={4} d={4} h={54} top="var(--color-surface-3)" />
+        <IsoBox x={-40} y={44} w={4} d={4} h={54} top="var(--color-surface-3)" />
+        <IsoBox x={-40} y={16} w={4} d={32} h={4} top="var(--color-surface-3)" />
+        {(() => { const p = iso(-38, 30, 54); return <circle cx={p.x} cy={p.y} r="3" fill="var(--color-ai)" className="animate-pulse-soft" />; })()}
+        {(() => { const a = iso(-38, 18, 52), b = iso(-38, 46, 52); return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-crit)" strokeWidth="1" opacity="0.7" />; })()}
+      </g>
+      {/* Stacked pallet with cartons at end */}
+      <g>
+        <IsoBox x={180} y={60} w={50} d={40} h={6} top="var(--color-warn)" opacity={0.85} />
+        {[0, 1, 2, 3].map((i) => (
+          <IsoBox key={i} x={182 + (i % 2) * 24} y={62 + Math.floor(i / 2) * 20} w={22} d={18} h={16} top="color-mix(in oklab, var(--color-flow) 45%, var(--color-surface-2))" />
+        ))}
+      </g>
+      {/* Packing table with worker */}
+      <g>
+        <IsoBox x={-240} y={60} w={70} d={40} h={16} top="var(--color-surface-2)" />
+        <IsoBox x={-215} y={70} w={8} d={8} h={18} top="var(--color-flow)" opacity={0.85} />
+      </g>
+    </g>
+  );
+}
+
+/* ---------- C-TPAT ---------- */
+function CtpatDiorama() {
+  return (
+    <g>
+      {/* Security gate */}
+      <g>
+        <IsoBox x={-30} y={-30} w={6} d={6} h={54} top="var(--color-surface-3)" />
+        <IsoBox x={-30} y={80} w={6} d={6} h={54} top="var(--color-surface-3)" />
+        <IsoBox x={-30} y={-30} w={6} d={116} h={6} top="var(--color-primary)" opacity={0.8} />
+        {/* red scanning beam */}
+        {(() => { const a = iso(-27, -28, 52), b = iso(-27, 82, 52); return <line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--color-crit)" strokeWidth="1.5" opacity="0.65" className="animate-pulse-soft" />; })()}
+      </g>
+
+      {/* Container on truck bed */}
+      <g>
+        {/* trailer */}
+        <IsoBox x={30} y={0} w={140} d={40} h={10} top="var(--color-surface-3)" />
+        {/* container */}
+        <IsoBox x={34} y={2} w={132} d={36} h={44} top="var(--color-primary)" left="color-mix(in oklab, var(--color-primary) 60%, black)" right="color-mix(in oklab, var(--color-primary) 75%, black)" />
+        {/* container ribs */}
+        {Array.from({ length: 14 }).map((_, i) => {
+          const a = iso(34 + i * 9, 2, 12), b = iso(34 + i * 9, 2, 44);
+          return <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="color-mix(in oklab, var(--color-primary) 40%, black)" strokeWidth="0.4" />;
+        })}
+        {/* seal indicator */}
+        {(() => { const p = iso(166, 20, 24); return <circle cx={p.x} cy={p.y} r="3" fill="var(--color-crit)" className="animate-pulse-soft" />; })()}
+
+        {/* truck cab */}
+        <IsoBox x={170} y={4} w={36} d={34} h={26} top="var(--color-primary)" opacity={0.9} />
+        <IsoBox x={172} y={6} w={30} d={30} h={16} top="var(--color-ai)" opacity={0.6} />
+        {/* wheels */}
+        {(() => { const p = iso(40, 40, 0); return <circle cx={p.x} cy={p.y} r="4" fill="var(--color-foreground)" opacity="0.7" />; })()}
+        {(() => { const p = iso(80, 40, 0); return <circle cx={p.x} cy={p.y} r="4" fill="var(--color-foreground)" opacity="0.7" />; })()}
+        {(() => { const p = iso(140, 40, 0); return <circle cx={p.x} cy={p.y} r="4" fill="var(--color-foreground)" opacity="0.7" />; })()}
+        {(() => { const p = iso(190, 38, 0); return <circle cx={p.x} cy={p.y} r="4" fill="var(--color-foreground)" opacity="0.7" />; })()}
+
+        <animateTransform attributeName="transform" type="translate" values="0,0; -20,0; -20,0; 260,0" keyTimes="0;0.2;0.6;1" dur="16s" repeatCount="indefinite" />
+      </g>
+
+      {/* Guard booth */}
+      <g>
+        <IsoBox x={-100} y={-40} w={40} d={40} h={40} top="var(--color-surface-2)" />
+        <IsoBox x={-96} y={-36} w={32} d={32} h={20} top="var(--color-ai)" opacity={0.5} />
+      </g>
+
+      {/* Documentation stack */}
+      <g>
+        <IsoBox x={-90} y={30} w={20} d={16} h={10} top="var(--color-warn)" opacity={0.8} />
+        <IsoBox x={-90} y={30} w={20} d={16} h={16} top="var(--color-flow)" opacity={0.7} />
+      </g>
+
+      {/* Copper halo on suspect container seal */}
+      <circle cx={-30} cy={0} r="80" fill="url(#copperHalo)" />
+    </g>
   );
 }
 
@@ -1693,95 +2023,109 @@ function CooAiCopilot() {
 
   return (
     <>
-      {/* Launcher */}
-      <button
-        onClick={() => setOpen((o) => !o)}
-        className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full border border-ai/40 bg-surface/90 glass px-4 py-2.5 text-sm font-medium shadow-lg glow-ai hover:bg-surface-2 transition"
-        aria-label="Open COO AI Copilot"
-      >
-        <span className="relative grid h-6 w-6 place-items-center rounded-full bg-ai/15 text-ai">
-          <Sparkles className="h-3.5 w-3.5" />
-          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-ai animate-pulse-soft" />
-        </span>
-        <span className="hidden sm:inline">COO Copilot</span>
-        <span className="hidden sm:inline text-[10px] font-mono text-muted-foreground">⌘/</span>
-      </button>
+      {/* Floating launcher pill (hidden when open) */}
+      {!open && (
+        <button
+          onClick={() => setOpen(true)}
+          className="fixed bottom-8 right-8 z-40 group"
+          aria-label="Open COO AI Copilot"
+        >
+          <span className="absolute inset-0 rounded-full bg-flow/25 blur-xl group-hover:bg-flow/40 transition-all" />
+          <span className="relative flex items-center gap-2.5 pl-4 pr-5 py-3.5 rounded-full bg-background/90 glass border border-flow/30 text-foreground shadow-2xl glow-flow text-[13px] font-medium">
+            <span className="relative grid h-6 w-6 place-items-center rounded-full bg-ai/15 text-ai">
+              <Sparkles className="h-3.5 w-3.5" strokeWidth={1.8} />
+              <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-ai animate-pulse-soft" />
+            </span>
+            COO Copilot
+            <span className="hidden sm:inline text-[10px] font-mono text-muted-foreground">⌘/</span>
+          </span>
+        </button>
+      )}
 
       <AnimatePresence>
         {open && (
-          <motion.aside
-            initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }}
-            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-            className="fixed bottom-20 right-5 z-50 flex h-[600px] max-h-[80vh] w-[380px] max-w-[92vw] flex-col overflow-hidden rounded-2xl border border-border bg-surface/95 glass shadow-2xl"
-          >
-            {/* Header */}
-            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="relative grid h-8 w-8 place-items-center rounded-lg bg-ai/15 text-ai hairline">
-                  <Sparkles className="h-3.5 w-3.5" />
-                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ai animate-pulse-soft" />
-                </div>
-                <div className="leading-tight min-w-0">
-                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Operational AI</div>
-                  <div className="font-display text-sm font-semibold truncate">COO Copilot</div>
-                </div>
-              </div>
-              <button onClick={() => setOpen(false)} className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-surface-2 transition">
-                Close
-              </button>
-            </div>
-
-            {/* Live status strip */}
-            <div className="grid grid-cols-3 gap-2 border-b border-border/70 bg-surface-2/40 px-3 py-2 text-center">
-              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">OEE</div><div className="font-mono text-xs font-semibold text-ok tabular-nums">86.4%</div></div>
-              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Risk</div><div className="font-mono text-xs font-semibold text-warn tabular-nums">42m</div></div>
-              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Actions</div><div className="font-mono text-xs font-semibold text-primary tabular-nums">47</div></div>
-            </div>
-
-            {/* Messages */}
-            <div ref={scrollRef} className="flex-1 space-y-3 overflow-auto p-4">
-              {msgs.map((m, i) => (
-                <motion.div key={i}
-                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
-                  className={`flex ${m.role === "you" ? "justify-end" : "justify-start"}`}>
-                  <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-snug ${
-                    m.role === "you"
-                      ? "bg-primary text-primary-foreground rounded-br-sm"
-                      : "bg-surface-2 text-foreground rounded-bl-sm border border-border"
-                  }`}>
-                    {m.meta && <div className="mb-1 text-[9px] uppercase tracking-widest text-ai/80">{m.meta}</div>}
-                    {m.text}
+          <motion.div className="fixed inset-0 z-50" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+            {/* Backdrop */}
+            <div
+              onClick={() => setOpen(false)}
+              className="absolute inset-0 bg-background/40 backdrop-blur-sm"
+            />
+            {/* Slide-in panel */}
+            <motion.aside
+              initial={{ x: "100%" }} animate={{ x: 0 }} exit={{ x: "100%" }}
+              transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+              className="absolute right-0 top-0 h-full w-[440px] max-w-[95vw] flex flex-col overflow-hidden glass border-l border-border shadow-2xl"
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between gap-2 border-b border-border/70 px-5 py-4">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="relative grid h-10 w-10 place-items-center rounded-xl bg-ai/15 text-ai hairline">
+                    <Sparkles className="h-4 w-4" strokeWidth={1.8} />
+                    <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ai animate-pulse-soft" />
                   </div>
-                </motion.div>
-              ))}
-            </div>
+                  <div className="leading-tight min-w-0">
+                    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Operational AI</div>
+                    <div className="font-display text-base font-semibold truncate">COO Copilot</div>
+                  </div>
+                </div>
+                <button onClick={() => setOpen(false)} className="rounded-lg border border-border px-3 py-1.5 text-[11px] hover:bg-surface-2 transition">
+                  Close
+                </button>
+              </div>
 
-            {/* Suggestions */}
-            <div className="border-t border-border/70 px-3 py-2">
-              <div className="flex gap-1.5 overflow-x-auto pb-1">
-                {COPILOT_SUGGESTIONS.map((s) => (
-                  <button key={s} onClick={() => ask(s)}
-                    className="shrink-0 rounded-full border border-border bg-surface-2/60 px-3 py-1 text-[11px] hover:bg-surface-2 hover:text-foreground text-muted-foreground transition">
-                    {s}
-                  </button>
+              {/* Live status strip */}
+              <div className="grid grid-cols-3 gap-2 border-b border-border/70 bg-surface/40 px-4 py-3 text-center">
+                <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">OEE</div><div className="font-mono text-sm font-semibold text-ok tabular-nums">86.4%</div></div>
+                <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Risk</div><div className="font-mono text-sm font-semibold text-warn tabular-nums">42m</div></div>
+                <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Actions</div><div className="font-mono text-sm font-semibold text-primary tabular-nums">47</div></div>
+              </div>
+
+              {/* Messages */}
+              <div ref={scrollRef} className="flex-1 space-y-3 overflow-auto p-5">
+                {msgs.map((m, i) => (
+                  <motion.div key={i}
+                    initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                    className={`flex ${m.role === "you" ? "justify-end" : "justify-start"}`}>
+                    <div className={`max-w-[85%] rounded-2xl px-4 py-2.5 text-[13px] leading-relaxed ${
+                      m.role === "you"
+                        ? "bg-primary text-primary-foreground rounded-br-sm"
+                        : "bg-surface-2/70 text-foreground rounded-bl-sm border border-border"
+                    }`}>
+                      {m.meta && <div className="mb-1 text-[9px] uppercase tracking-widest text-ai/80">{m.meta}</div>}
+                      {m.text}
+                    </div>
+                  </motion.div>
                 ))}
               </div>
-            </div>
 
-            {/* Input */}
-            <form onSubmit={(e) => { e.preventDefault(); ask(input); }}
-              className="flex items-center gap-2 border-t border-border p-3">
-              <input
-                value={input} onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask the plant…"
-                className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-ai/60 focus:ring-1 focus:ring-ai/40 transition"
-              />
-              <button type="submit"
-                className="grid h-9 w-9 place-items-center rounded-lg bg-ai text-accent-foreground hover:brightness-110 transition">
-                <ArrowRight className="h-4 w-4" />
-              </button>
-            </form>
-          </motion.aside>
+              {/* Suggestions */}
+              <div className="border-t border-border/70 px-4 py-3">
+                <div className="flex gap-1.5 overflow-x-auto pb-1">
+                  {COPILOT_SUGGESTIONS.map((s) => (
+                    <button key={s} onClick={() => ask(s)}
+                      className="shrink-0 rounded-full border border-border bg-surface-2/60 px-3 py-1.5 text-[11px] hover:bg-surface-2 hover:text-foreground text-muted-foreground transition">
+                      {s}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Input */}
+              <form onSubmit={(e) => { e.preventDefault(); ask(input); }}
+                className="flex items-center gap-2 border-t border-border p-4">
+                <input
+                  value={input} onChange={(e) => setInput(e.target.value)}
+                  placeholder="Ask the plant…"
+                  autoFocus
+                  className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-2.5 text-sm outline-none focus:border-ai/60 focus:ring-1 focus:ring-ai/40 transition"
+                />
+                <button type="submit"
+                  className="grid h-10 w-10 place-items-center rounded-lg bg-ai text-accent-foreground hover:brightness-110 transition">
+                  <ArrowRight className="h-4 w-4" />
+                </button>
+              </form>
+            </motion.aside>
+          </motion.div>
         )}
       </AnimatePresence>
     </>
