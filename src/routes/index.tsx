@@ -337,14 +337,25 @@ const STAGE_HOTSPOTS: Record<StageKey, { x: number; y: number; label: string }> 
 
 function BuildingShell({ w, h, accent, crit }: { w: number; h: number; accent?: boolean; crit?: boolean }) {
   const stroke = crit ? "var(--color-crit)" : accent ? "var(--color-primary)" : "var(--color-border)";
+  const side = 10;
   return (
     <g>
+      {/* iso side face for depth */}
+      <path d={`M ${w} 0 L ${w + side} ${side} L ${w + side} ${h} L ${w} ${h} Z`} fill="var(--color-surface)" opacity="0.7" stroke="var(--color-border)" strokeWidth="0.5" />
+      {/* roof */}
       <path d={`M 0 10 L ${w*0.14} 0 L ${w} 0 L ${w - w*0.05} 10 Z`} fill="var(--color-surface-3)" stroke="var(--color-border)" strokeWidth="0.6" />
-      <rect x="0" y="10" width={w} height={h - 10} fill="var(--color-surface-2)" stroke={stroke} strokeWidth="0.8" opacity="0.95" />
-      <rect x="4" y={h - 6} width={w - 8} height="4" fill="var(--color-surface)" opacity="0.6" />
-      {(accent || crit) && (
-        <rect x="0" y="10" width={w} height={h-10} fill="none" stroke={stroke} strokeWidth="1.2" opacity="0.5" className="animate-pulse-soft" />
-      )}
+      {/* facade */}
+      <rect x="0" y="10" width={w} height={h - 10} fill="var(--color-surface-2)" stroke={stroke} strokeWidth={accent || crit ? 1 : 0.8} opacity="0.95" />
+      {/* louver windows */}
+      <g opacity="0.45">
+        {Array.from({ length: Math.max(3, Math.floor(w / 24)) }).map((_, i) => (
+          <line key={i} x1={10 + i * 22} y1={16} x2={10 + i * 22} y2={h - 12} stroke="var(--color-border)" strokeWidth="0.6" />
+        ))}
+      </g>
+      {/* baseboard */}
+      <rect x="0" y={h - 6} width={w} height="4" fill="var(--color-surface)" opacity="0.75" />
+      {/* contact shadow */}
+      <ellipse cx={w/2} cy={h + 5} rx={w * 0.55} ry="3" fill="var(--color-background)" opacity="0.55" />
     </g>
   );
 }
@@ -375,11 +386,13 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
 
         <rect x="0" y="0" width="1300" height="260" fill="url(#pSky)" />
         <path d="M 0 170 L 1300 170 L 1300 260 L 0 260 Z" fill="url(#pFloor)" />
-        {/* iso floor lines */}
-        <g opacity="0.35">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <line key={i} x1="0" y1={180 + i*10} x2="1300" y2={180 + i*10} stroke="var(--color-border)" strokeWidth="0.5" />
-          ))}
+        {/* iso floor lines - tapered */}
+        <g opacity="0.28">
+          {Array.from({ length: 5 }).map((_, i) => {
+            const y = 182 + i * 14;
+            const inset = i * 22;
+            return <line key={i} x1={inset} y1={y} x2={1300 - inset} y2={y} stroke="var(--color-border)" strokeWidth="0.5" />;
+          })}
         </g>
 
         {/* main belt */}
@@ -412,7 +425,7 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           {[0,1].map(i => (
             <g key={i} transform={`translate(${8 + i*50}, 40)`}>
               <rect width="44" height="30" rx="3" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-              <circle cx="8" cy="15" r="4" fill="var(--color-ai)" opacity="0.75" className="animate-pulse-soft" />
+              <circle cx="8" cy="15" r="4" fill="var(--color-ai)" opacity="0.75" />
               <path d="M 14 15 H 40" stroke="var(--color-flow)" strokeWidth="1.5" className="animate-flow-fast" />
             </g>
           ))}
@@ -442,8 +455,8 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
               {Array.from({ length: 8 }).map((_, c) => (
                 <circle key={c} cx={c*20 + 6} cy="6" r="2.4"
                   fill={r === 2 && c > 3 ? "var(--color-warn)" : "var(--color-flow)"}
-                  opacity="0.9"
-                  className={r === 2 && c > 3 ? "" : "animate-pulse-soft"}
+                  opacity={r === 2 && c > 3 ? "0.75" : "0.9"}
+                  
                   style={{ animationDelay: `${(r*8+c)*0.11}s` }}
                 />
               ))}
@@ -474,7 +487,7 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           {[0,1,2].map(i => (
             <g key={i} transform={`translate(${12 + i*40}, 40)`}>
               <path d="M 0 34 L 16 4 L 32 34 L 16 48 Z" fill="var(--color-surface-3)" stroke="var(--color-border)" />
-              <circle cx="16" cy="26" r="3" fill="var(--color-flow)" className="animate-pulse-soft" />
+              <circle cx="16" cy="26" r="3" fill="var(--color-flow)" opacity="0.85" />
             </g>
           ))}
         </g>
@@ -496,7 +509,7 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           <BuildingShell w={140} h={90} crit />
           <rect x="10" y="34" width="60" height="26" rx="2" fill="var(--color-surface-3)" stroke="var(--color-border)" />
           <rect x="10" y="34" width="60" height="5" fill="var(--color-crit)" opacity="0.55" />
-          <circle cx="66" cy="47" r="3" fill="var(--color-crit)" className="animate-pulse-soft" />
+          <circle cx="66" cy="47" r="3" fill="var(--color-crit)" opacity="0.9" />
         </g>
         {/* Departing truck */}
         <g>
@@ -518,22 +531,21 @@ function LivingFactoryPanorama({ activeStage, onSelect }: { activeStage: StageKe
           </circle>
         ))}
 
-        {/* Hotspots — spatial AI */}
+        {/* Hotspots — static markers, no glow */}
         {STAGES.map((s) => {
           const h = STAGE_HOTSPOTS[s.key];
           const active = s.key === activeStage;
           const color = s.health === "ok" ? "var(--color-ok)" : s.health === "warn" ? "var(--color-warn)" : "var(--color-crit)";
           return (
             <g key={s.key} style={{ cursor: "pointer" }} onClick={() => onSelect(s.key)}>
-              {active && <circle cx={h.x} cy={h.y - 55} r="55" fill="url(#pGlow)" />}
+              <circle cx={h.x} cy={h.y} r={active ? 4.5 : 3.5} fill={color} stroke="var(--color-background)" strokeWidth="1.5" />
+              <text x={h.x} y={h.y + 20} textAnchor="middle"
+                fill={active ? "var(--color-primary)" : "var(--color-muted-foreground)"}
+                fontSize="10" fontFamily="var(--font-mono)"
+                fontWeight={active ? 600 : 400}>{h.label}</text>
               {active && (
-                <circle cx={h.x} cy={h.y - 55} r="42" fill="none" stroke="var(--color-ai)" strokeWidth="1.2"
-                  strokeDasharray="4 4" className="animate-flow" opacity="0.75" />
+                <rect x={h.x - 22} y={h.y + 26} width="44" height="1.5" rx="0.75" fill="var(--color-primary)" />
               )}
-              <circle cx={h.x} cy={h.y} r="10" fill="none" stroke={color} strokeOpacity="0.5" className="animate-ping-soft" />
-              <circle cx={h.x} cy={h.y} r={active ? 7 : 5} fill={color} stroke="var(--color-background)" strokeWidth="2" />
-              <text x={h.x} y={h.y + 22} textAnchor="middle" fill="var(--color-foreground)"
-                fontSize="10" fontFamily="var(--font-mono)" opacity={active ? 1 : 0.7}>{h.label}</text>
             </g>
           );
         })}
