@@ -143,6 +143,8 @@ function CooCommandCenter() {
 
         <StageDetail stage={stage} />
 
+        <LiveProductionMonitoring />
+
         <section className="grid grid-cols-12 gap-6">
           <PriorityCenter />
           <BottleneckEngine />
@@ -163,6 +165,8 @@ function CooCommandCenter() {
 
         <Footer />
       </main>
+
+      <CooAiCopilot />
     </div>
   );
 }
@@ -1440,5 +1444,360 @@ function Footer() {
   );
 }
 
+/* ================================================================== */
+/* Live Production Monitoring — MES-grade line-by-line intelligence     */
+/* ================================================================== */
+
+type LineState = {
+  id: string; factory: string; line: string; buyer: string; style: string;
+  target: number; current: number; sam: number; cycle: number; expected: number;
+  operator: string; machine: string; bottleneck: string;
+  rec: string; recover: string; defect: number; rework: number;
+  hourly: number[]; predicted: number; shift: number;
+};
+
+const LINES: LineState[] = [
+  { id: "L-12", factory: "Industrial Park", line: "Sewing Line 12", buyer: "H&M", style: "Polo Shirt",
+    target: 160, current: 121, sam: 18.2, cycle: 31, expected: 22,
+    operator: "Fatema", machine: "Juki DDL-9000", bottleneck: "Collar attachment",
+    rec: "Transfer operator Mizan from L-22", recover: "+17%", defect: 2.1, rework: 3.4,
+    hourly: [148,152,144,138,132,128,124,121], predicted: 1180, shift: 1600 },
+  { id: "L-07", factory: "Ashulia", line: "Sewing Line 07", buyer: "Levi's", style: "Slim Denim",
+    target: 140, current: 132, sam: 21.4, cycle: 25, expected: 24,
+    operator: "Rahima", machine: "Brother S-7250", bottleneck: "Waistband join",
+    rec: "Release 4 bundles from queue B-114", recover: "+6%", defect: 1.4, rework: 2.1,
+    hourly: [138,141,140,136,134,133,132,132], predicted: 1300, shift: 1400 },
+  { id: "L-22", factory: "Ashulia", line: "Sewing Line 22", buyer: "Gap", style: "Basic Tee",
+    target: 220, current: 231, sam: 9.8, cycle: 15, expected: 16,
+    operator: "Nasrin", machine: "Juki MO-6714", bottleneck: "None — over target",
+    rec: "Reassign 18 operators to L-12", recover: "hold pace", defect: 0.8, rework: 1.2,
+    hourly: [214,220,224,228,230,229,231,231], predicted: 2280, shift: 2200 },
+  { id: "L-04", factory: "Tongi", line: "Sewing Line 04", buyer: "Zara", style: "Blouse",
+    target: 110, current: 78, sam: 24.6, cycle: 42, expected: 32,
+    operator: "Salma", machine: "Juki LK-1900", bottleneck: "Placket setting",
+    rec: "Rotate operator, run method study", recover: "+22%", defect: 3.6, rework: 5.8,
+    hourly: [102,96,90,86,82,80,79,78], predicted: 760, shift: 1100 },
+  { id: "L-18", factory: "Tangail", line: "Sewing Line 18", buyer: "Uniqlo", style: "Chino Pant",
+    target: 130, current: 128, sam: 19.1, cycle: 27, expected: 26,
+    operator: "Ayesha", machine: "Juki DDL-9000", bottleneck: "Hem finish",
+    rec: "Preventive maintenance after batch", recover: "steady", defect: 1.1, rework: 1.7,
+    hourly: [125,127,128,129,128,128,128,128], predicted: 1275, shift: 1300 },
+  { id: "L-31", factory: "Dhaka HQ", line: "Sewing Line 31", buyer: "M&S", style: "Formal Shirt",
+    target: 95, current: 62, sam: 26.2, cycle: 51, expected: 38,
+    operator: "Halima", machine: "Juki DDL-8700", bottleneck: "Cuff attach",
+    rec: "Escalate — needle wear on machine", recover: "+28%", defect: 4.2, rework: 6.1,
+    hourly: [88,82,76,70,66,64,63,62], predicted: 600, shift: 950 },
+];
+
+function LiveProductionMonitoring() {
+  const [selId, setSelId] = useState<string>(LINES[0].id);
+  const sel = LINES.find((l) => l.id === selId)!;
+  const eff = (sel.current / sel.target) * 100;
+  const missBy = Math.max(0, sel.shift - sel.predicted);
+
+  return (
+    <section id="production" className="rounded-2xl border border-border bg-surface overflow-hidden">
+      <SectionHead
+        eyebrow="Live Production Monitoring · MES"
+        title="Every line. Every operator. Every cycle."
+        aside="Shift ends 18:00 · updated 3s ago"
+      />
+
+      <div className="grid grid-cols-12">
+        {/* Line ledger */}
+        <div className="col-span-12 lg:col-span-5 border-b lg:border-b-0 lg:border-r border-border">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-border/70 px-4 py-2 text-[10px] uppercase tracking-widest text-muted-foreground">
+            <span className="w-8">ID</span>
+            <span>Line · Buyer</span>
+            <span className="text-right w-20">Cur/Tgt</span>
+            <span className="text-right w-14">Eff</span>
+          </div>
+          <ul className="max-h-[520px] overflow-auto">
+            {LINES.map((l) => {
+              const e = (l.current / l.target) * 100;
+              const active = l.id === selId;
+              const tone = e >= 100 ? "text-ok" : e >= 90 ? "text-foreground" : e >= 75 ? "text-warn" : "text-crit";
+              const bar = e >= 100 ? "bg-ok" : e >= 90 ? "bg-primary" : e >= 75 ? "bg-warn" : "bg-crit";
+              return (
+                <li key={l.id}>
+                  <button onClick={() => setSelId(l.id)}
+                    className={`w-full grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-3 px-4 py-2.5 text-left transition border-l-2 ${active ? "bg-surface-2 border-primary" : "border-transparent hover:bg-surface-2/60"}`}>
+                    <span className="font-mono text-[10px] text-muted-foreground w-8">{l.id}</span>
+                    <span className="min-w-0">
+                      <span className="block text-xs font-medium truncate">{l.line}</span>
+                      <span className="block text-[10px] text-muted-foreground truncate">{l.buyer} · {l.style} · {l.factory}</span>
+                    </span>
+                    <span className="font-mono text-[11px] tabular-nums text-muted-foreground w-20 text-right">{l.current}/{l.target}</span>
+                    <span className={`font-mono text-xs tabular-nums w-14 text-right ${tone}`}>{e.toFixed(0)}%</span>
+                    <span className="col-span-4 -mt-1 h-[3px] w-full overflow-hidden rounded-full bg-surface-3">
+                      <span className={`block h-full ${bar}`} style={{ width: `${Math.min(100, e)}%` }} />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+
+        {/* Detail */}
+        <div className="col-span-12 lg:col-span-7 p-5 space-y-5">
+          <AnimatePresence mode="wait">
+            <motion.div key={sel.id}
+              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.28 }} className="space-y-5">
+
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{sel.factory} · Sewing Floor</div>
+                  <div className="font-display text-xl font-semibold">{sel.line} <span className="text-muted-foreground font-normal">· {sel.buyer} {sel.style}</span></div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Operator <span className="text-foreground">{sel.operator}</span> · Machine <span className="text-foreground font-mono">{sel.machine}</span>
+                  </div>
+                </div>
+                <div className={`rounded-full border px-3 py-1 text-[11px] font-medium ${eff >= 100 ? "text-ok bg-ok/10 border-ok/30" : eff >= 90 ? "text-primary bg-primary/10 border-primary/30" : eff >= 75 ? "text-warn bg-warn/10 border-warn/30" : "text-crit bg-crit/10 border-crit/30"}`}>
+                  {eff.toFixed(1)}% efficiency
+                </div>
+              </div>
+
+              {/* Live counter + target */}
+              <div className="rounded-xl border border-border bg-surface-2/40 p-4">
+                <div className="flex items-end justify-between gap-4">
+                  <div>
+                    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Current hour</div>
+                    <div className="font-display text-3xl font-semibold tabular-nums">{sel.current}<span className="text-sm text-muted-foreground font-normal"> / {sel.target} pcs·hr</span></div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Predicted end-of-shift</div>
+                    <div className={`font-display text-xl font-semibold tabular-nums ${missBy > 0 ? "text-crit" : "text-ok"}`}>
+                      {sel.predicted.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">/ {sel.shift.toLocaleString()}</span>
+                    </div>
+                    <div className={`text-[11px] ${missBy > 0 ? "text-crit" : "text-ok"}`}>
+                      {missBy > 0 ? `Miss target by ${missBy}` : "On track"}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Hourly bars */}
+                <div className="mt-4 flex items-end gap-1.5 h-16">
+                  {sel.hourly.map((h, i) => {
+                    const pct = (h / sel.target) * 100;
+                    const c = pct >= 100 ? "bg-ok" : pct >= 90 ? "bg-primary" : pct >= 75 ? "bg-warn" : "bg-crit";
+                    return (
+                      <div key={i} className="flex-1 flex flex-col items-center gap-1">
+                        <div className="w-full flex items-end h-14">
+                          <motion.div
+                            initial={{ height: 0 }} animate={{ height: `${Math.min(100, pct)}%` }}
+                            transition={{ delay: i * 0.04, duration: 0.4 }}
+                            className={`w-full rounded-sm ${c} opacity-90`}
+                          />
+                        </div>
+                        <span className="font-mono text-[9px] text-muted-foreground">H{i+1}</span>
+                      </div>
+                    );
+                  })}
+                  <div className="h-14 relative w-0">
+                    <div className="absolute inset-y-0 -left-[128px] right-0 border-t border-dashed border-primary/40" style={{ top: "0%" }} />
+                  </div>
+                </div>
+              </div>
+
+              {/* Metric grid */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <MesMetric label="SAM" value={sel.sam.toFixed(1)} />
+                <MesMetric label="Cycle" value={`${sel.cycle}s`} tone={sel.cycle > sel.expected ? "crit" : "ok"} sub={`exp ${sel.expected}s`} />
+                <MesMetric label="Defect" value={`${sel.defect}%`} tone={sel.defect > 2 ? "warn" : "ok"} />
+                <MesMetric label="Rework" value={`${sel.rework}%`} tone={sel.rework > 3 ? "warn" : "ok"} />
+              </div>
+
+              {/* Bottleneck + AI rec */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="rounded-xl border border-warn/30 bg-warn/5 p-4">
+                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-warn">
+                    <AlertTriangle className="h-3 w-3" /> Current bottleneck
+                  </div>
+                  <div className="mt-1 font-display text-base">{sel.bottleneck}</div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    Cycle running <span className="text-warn font-mono">{sel.cycle}s</span> vs expected <span className="font-mono">{sel.expected}s</span>.
+                  </div>
+                </div>
+                <div className="rounded-xl border border-ai/30 bg-ai/5 p-4">
+                  <div className="flex items-center gap-2 text-[10px] uppercase tracking-widest text-ai">
+                    <Sparkles className="h-3 w-3" /> AI recommendation
+                  </div>
+                  <div className="mt-1 font-display text-base">{sel.rec}</div>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">Projected recovery</span>
+                    <span className="font-mono text-sm font-semibold text-ok">{sel.recover}</span>
+                  </div>
+                  <div className="mt-3 flex gap-2">
+                    <button className="rounded-md bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:brightness-110 transition">Apply</button>
+                    <button className="rounded-md border border-border px-3 py-1.5 text-xs hover:bg-surface-2 transition">Simulate</button>
+                  </div>
+                </div>
+              </div>
+
+            </motion.div>
+          </AnimatePresence>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MesMetric({ label, value, tone, sub }: { label: string; value: string; tone?: "ok" | "warn" | "crit"; sub?: string }) {
+  const c = tone === "ok" ? "text-ok" : tone === "warn" ? "text-warn" : tone === "crit" ? "text-crit" : "text-foreground";
+  return (
+    <div className="rounded-lg border border-border bg-surface-2/40 p-3">
+      <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{label}</div>
+      <div className={`mt-0.5 font-mono text-lg font-semibold tabular-nums ${c}`}>{value}</div>
+      {sub && <div className="text-[10px] text-muted-foreground">{sub}</div>}
+    </div>
+  );
+}
+
+/* ================================================================== */
+/* COO AI Copilot — persistent, operational personality                 */
+/* ================================================================== */
+
+type CopilotMsg = { role: "ai" | "you"; text: string; meta?: string };
+
+const COPILOT_SUGGESTIONS = [
+  "Why did production slow this hour?",
+  "Which lines are underperforming?",
+  "Simulate moving 22 operators to Line 7",
+  "Summarize today's shift",
+  "Predict H&M 48210 shipment status",
+];
+
+const BRIEF: CopilotMsg[] = [
+  { role: "ai", meta: "Morning briefing · 08:00",
+    text: "Production efficiency is 91%. Without intervention, H&M shipment 48210 will leave 42 min late. Cutting Line 12 is becoming the next bottleneck. Moving 18 operators from Line 22 recovers ~5.2% throughput. Want to simulate before applying?" },
+];
+
+function CooAiCopilot() {
+  const [open, setOpen] = useState(false);
+  const [msgs, setMsgs] = useState<CopilotMsg[]>(BRIEF);
+  const [input, setInput] = useState("");
+  const scrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+  }, [msgs, open]);
+
+  const ask = (q: string) => {
+    if (!q.trim()) return;
+    const reply = simulateCopilot(q);
+    setMsgs((m) => [...m, { role: "you", text: q }, { role: "ai", text: reply }]);
+    setInput("");
+  };
+
+  return (
+    <>
+      {/* Launcher */}
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-full border border-ai/40 bg-surface/90 glass px-4 py-2.5 text-sm font-medium shadow-lg glow-ai hover:bg-surface-2 transition"
+        aria-label="Open COO AI Copilot"
+      >
+        <span className="relative grid h-6 w-6 place-items-center rounded-full bg-ai/15 text-ai">
+          <Sparkles className="h-3.5 w-3.5" />
+          <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-ai animate-pulse-soft" />
+        </span>
+        <span className="hidden sm:inline">COO Copilot</span>
+        <span className="hidden sm:inline text-[10px] font-mono text-muted-foreground">⌘/</span>
+      </button>
+
+      <AnimatePresence>
+        {open && (
+          <motion.aside
+            initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 40 }}
+            transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed bottom-20 right-5 z-50 flex h-[600px] max-h-[80vh] w-[380px] max-w-[92vw] flex-col overflow-hidden rounded-2xl border border-border bg-surface/95 glass shadow-2xl"
+          >
+            {/* Header */}
+            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="relative grid h-8 w-8 place-items-center rounded-lg bg-ai/15 text-ai hairline">
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-ai animate-pulse-soft" />
+                </div>
+                <div className="leading-tight min-w-0">
+                  <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Operational AI</div>
+                  <div className="font-display text-sm font-semibold truncate">COO Copilot</div>
+                </div>
+              </div>
+              <button onClick={() => setOpen(false)} className="rounded-md border border-border px-2 py-1 text-[11px] hover:bg-surface-2 transition">
+                Close
+              </button>
+            </div>
+
+            {/* Live status strip */}
+            <div className="grid grid-cols-3 gap-2 border-b border-border/70 bg-surface-2/40 px-3 py-2 text-center">
+              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">OEE</div><div className="font-mono text-xs font-semibold text-ok tabular-nums">86.4%</div></div>
+              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Risk</div><div className="font-mono text-xs font-semibold text-warn tabular-nums">42m</div></div>
+              <div><div className="text-[9px] uppercase tracking-widest text-muted-foreground">Actions</div><div className="font-mono text-xs font-semibold text-primary tabular-nums">47</div></div>
+            </div>
+
+            {/* Messages */}
+            <div ref={scrollRef} className="flex-1 space-y-3 overflow-auto p-4">
+              {msgs.map((m, i) => (
+                <motion.div key={i}
+                  initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}
+                  className={`flex ${m.role === "you" ? "justify-end" : "justify-start"}`}>
+                  <div className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-[13px] leading-snug ${
+                    m.role === "you"
+                      ? "bg-primary text-primary-foreground rounded-br-sm"
+                      : "bg-surface-2 text-foreground rounded-bl-sm border border-border"
+                  }`}>
+                    {m.meta && <div className="mb-1 text-[9px] uppercase tracking-widest text-ai/80">{m.meta}</div>}
+                    {m.text}
+                  </div>
+                </motion.div>
+              ))}
+            </div>
+
+            {/* Suggestions */}
+            <div className="border-t border-border/70 px-3 py-2">
+              <div className="flex gap-1.5 overflow-x-auto pb-1">
+                {COPILOT_SUGGESTIONS.map((s) => (
+                  <button key={s} onClick={() => ask(s)}
+                    className="shrink-0 rounded-full border border-border bg-surface-2/60 px-3 py-1 text-[11px] hover:bg-surface-2 hover:text-foreground text-muted-foreground transition">
+                    {s}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Input */}
+            <form onSubmit={(e) => { e.preventDefault(); ask(input); }}
+              className="flex items-center gap-2 border-t border-border p-3">
+              <input
+                value={input} onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask the plant…"
+                className="flex-1 rounded-lg border border-border bg-background/60 px-3 py-2 text-sm outline-none focus:border-ai/60 focus:ring-1 focus:ring-ai/40 transition"
+              />
+              <button type="submit"
+                className="grid h-9 w-9 place-items-center rounded-lg bg-ai text-accent-foreground hover:brightness-110 transition">
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </form>
+          </motion.aside>
+        )}
+      </AnimatePresence>
+    </>
+  );
+}
+
+function simulateCopilot(q: string): string {
+  const s = q.toLowerCase();
+  if (s.includes("slow")) return "Throughput dropped 6% at 14:00. Root cause: Cutting queue tipped past 65 bundles, starving Sewing L-7. Bundle release delay = 41 min. Recommend releasing queue B-114 and rebalancing 18 operators from L-22.";
+  if (s.includes("underperform")) return "Bottom 3 lines: L-31 M&S Formal (65% eff, cuff attach), L-04 Zara Blouse (71%, placket setting), L-12 H&M Polo (76%, collar attach). Combined shortfall: 1,140 pcs by shift end.";
+  if (s.includes("simulate")) return "Simulation complete. Moving 22 ops from L-22 → L-7: throughput +6.0%, L-22 slips from 105% to 96% (still on target), H&M 48210 recovers 34 min of the 42-min delay. Net win. Apply?";
+  if (s.includes("summar")) return "Shift so far: 91.2% avg efficiency, 47 AI actions accepted, 2 critical events resolved (SM-084 restart, CN-4429 seal hold). Predicted end-of-shift output: 42,180 pcs vs 44,000 target (−4.1%). H&M 48210 at risk.";
+  if (s.includes("shipment") || s.includes("h&m") || s.includes("48210")) return "H&M 48210 (42,000 pcs, Jul 28): currently at Sewing (52% complete). Predicted dispatch: 19:22 vs 18:40 target = 42 min late. Applying operator rebalance to L-7 recovers 34 min → on-time within tolerance.";
+  return "Analyzing across 5 factories, 8 stages, 18,420 operators… Ask about lines, operators, machines, bottlenecks, buyers, or run a simulation.";
+}
+
 /* keep unused-imports quiet in strict builds */
-void useMotionValue; void useSpring; void useTransform; void AlertTriangle; void Circle;
+void useMotionValue; void useSpring; void useTransform; void Circle;
+
