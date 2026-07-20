@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { ClientOnly } from "@tanstack/react-router";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { motion, AnimatePresence, useMotionValue, useSpring, useTransform } from "motion/react";
 import {
   Sun, Moon, Command, Activity, Zap, AlertTriangle, Sparkles, ArrowRight,
@@ -7,6 +8,8 @@ import {
   ChevronRight, TrendingUp, TrendingDown, Users, Cpu, Wrench, Radio, MapPin,
   Play, Pause, Search, Bell, Circle,
 } from "lucide-react";
+
+const FactoryTwin3D = lazy(() => import("@/components/factory-twin-3d"));
 
 export const Route = createFileRoute("/")({ component: CooCommandCenter });
 
@@ -297,7 +300,11 @@ function HeroPipeline({ activeStage, onSelect }:
       </div>
 
       <div className="relative">
-        <LivingFactoryPanorama activeStage={activeStage} onSelect={onSelect} />
+        <ClientOnly fallback={<div className="h-[280px] md:h-[380px] bg-surface-2/40 animate-pulse" />}>
+          <Suspense fallback={<div className="h-[280px] md:h-[380px] bg-surface-2/40 animate-pulse" />}>
+            <FactoryTwin3D activeStage={activeStage} onSelect={onSelect} />
+          </Suspense>
+        </ClientOnly>
         <StageChips activeStage={activeStage} onSelect={onSelect} />
       </div>
     </section>
