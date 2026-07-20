@@ -606,7 +606,7 @@ function StageDetail({ stage }: { stage: (typeof STAGES)[number] }) {
           </div>
 
           {/* Twin illustration */}
-          <div className="relative mt-6 h-56 rounded-xl border border-border/70 bg-surface-2/40 overflow-hidden">
+          <div className="relative mt-6 h-72 md:h-80 rounded-xl border border-border/70 bg-surface-2/40 overflow-hidden">
             <IsoTwin stageKey={stage.key} />
           </div>
 
@@ -816,7 +816,7 @@ function Operator({ x, y, tone = "var(--color-flow)", sitting = false }: { x: nu
 
 function IsoTwin({ stageKey }: { stageKey: StageKey }) {
   return (
-    <svg viewBox="-400 -40 800 320" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
+    <svg viewBox="-470 -300 940 560" className="h-full w-full" preserveAspectRatio="xMidYMid meet">
       <defs>
         <linearGradient id="beltGrad" x1="0" x2="1" y1="0" y2="0">
           <stop offset="0" stopColor="var(--color-surface-3)" />
