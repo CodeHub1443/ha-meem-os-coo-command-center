@@ -606,7 +606,7 @@ function StageDetail({ stage }: { stage: (typeof STAGES)[number] }) {
           </div>
 
           {/* Twin illustration */}
-          <div className="relative mt-6 h-56 rounded-xl border border-border/70 bg-surface-2/40 overflow-hidden">
+          <div className="relative mt-6 h-72 md:h-80 rounded-xl border border-border/70 bg-surface-2/40 overflow-hidden">
             <IsoTwin stageKey={stage.key} />
           </div>
 
