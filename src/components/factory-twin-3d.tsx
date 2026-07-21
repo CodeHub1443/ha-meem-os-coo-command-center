@@ -594,33 +594,11 @@ function BeltParticles() {
 /* ---------- Camera dolly (subtle drift) ---------- */
 
 function IsoRig() {
-  const { set, size } = useThree();
-  const camRef = useRef<THREE.OrthographicCamera | null>(null);
-  if (!camRef.current) {
-    camRef.current = new THREE.OrthographicCamera();
-  }
-  useEffect(() => {
-    const cam = camRef.current!;
-    const aspect = size.width / size.height;
-    // frustum sized to fit ~110 world units wide
-    const halfW = 55;
-    const halfH = halfW / aspect;
-    cam.left = -halfW;
-    cam.right = halfW;
-    cam.top = halfH;
-    cam.bottom = -halfH;
-    cam.near = -400;
-    cam.far = 800;
-    cam.position.set(120, 90, 120);
-    cam.lookAt(0, 2, 0);
-    cam.updateProjectionMatrix();
-    set({ camera: cam });
-  }, [set, size.width, size.height]);
+  const { camera } = useThree();
   useFrame((s) => {
-    const cam = camRef.current!;
     const t = s.clock.elapsedTime;
-    cam.position.x = 120 + Math.sin(t * 0.15) * 3;
-    cam.lookAt(0, 2, 0);
+    camera.position.x = 120 + Math.sin(t * 0.15) * 3;
+    camera.lookAt(0, 2, 0);
   });
   return null;
 }
