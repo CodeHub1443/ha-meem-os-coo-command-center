@@ -649,7 +649,7 @@ function Scene({ activeStage, onSelect }: { activeStage: StageKey; onSelect: (k:
       <ContactShadows position={[0, 0.03, 0]} opacity={0.55} scale={140} blur={2.4} far={20} />
 
       {/* Rim fog */}
-      <fog attach="fog" args={["#0b0d12", 60, 180]} />
+      <fog attach="fog" args={["#0b0d12", 180, 380]} />
     </>
   );
 }
