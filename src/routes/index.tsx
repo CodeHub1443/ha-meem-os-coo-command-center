@@ -114,7 +114,7 @@ function CooCommandCenter() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeStage, setActiveStage] = useState<StageKey>("sewing");
   const [live, setLive] = useState(true);
-  const [clock, setClock] = useState(() => new Date());
+  const [clock, setClock] = useState<Date | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -123,6 +123,7 @@ function CooCommandCenter() {
   }, [theme]);
 
   useEffect(() => {
+    setClock(new Date());
     if (!live) return;
     const id = setInterval(() => setClock(new Date()), 1000);
     return () => clearInterval(id);
@@ -200,10 +201,10 @@ function AmbientBackdrop() {
 
 function TopBar({ theme, onToggleTheme, live, onToggleLive, clock }: {
   theme: "dark" | "light"; onToggleTheme: () => void;
-  live: boolean; onToggleLive: () => void; clock: Date;
+  live: boolean; onToggleLive: () => void; clock: Date | null;
 }) {
-  const t = clock.toLocaleTimeString("en-GB", { hour12: false });
-  const d = clock.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" });
+  const t = clock ? clock.toLocaleTimeString("en-GB", { hour12: false }) : "--:--:--";
+  const d = clock ? clock.toLocaleDateString("en-GB", { weekday: "short", day: "2-digit", month: "short" }) : "—";
   return (
     <header className="sticky top-0 z-40 border-b border-border/60 glass">
       <div className="mx-auto flex max-w-[1600px] items-center gap-4 px-6 py-3">
