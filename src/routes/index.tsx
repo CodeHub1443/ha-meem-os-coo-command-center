@@ -114,7 +114,7 @@ function CooCommandCenter() {
   const [theme, setTheme] = useState<"dark" | "light">("dark");
   const [activeStage, setActiveStage] = useState<StageKey>("sewing");
   const [live, setLive] = useState(true);
-  const [clock, setClock] = useState(() => new Date());
+  const [clock, setClock] = useState<Date | null>(null);
 
   useEffect(() => {
     const root = document.documentElement;
