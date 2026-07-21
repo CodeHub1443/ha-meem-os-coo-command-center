@@ -123,6 +123,7 @@ function CooCommandCenter() {
   }, [theme]);
 
   useEffect(() => {
+    setClock(new Date());
     if (!live) return;
     const id = setInterval(() => setClock(new Date()), 1000);
     return () => clearInterval(id);
