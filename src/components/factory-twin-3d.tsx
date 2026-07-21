@@ -1,6 +1,6 @@
-import { Suspense, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
-import { OrthographicCamera, Instances, Instance, RoundedBox, Html, ContactShadows } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Instances, Instance, RoundedBox, Html, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 
 export type StageKey =
@@ -131,23 +131,7 @@ function Building({ stage, active, hovered, onSelect, onHover, materials }: {
         <meshStandardMaterial color={HEALTH_COLOR[stage.health]} emissive={HEALTH_COLOR[stage.health]} emissiveIntensity={0.6} />
       </mesh>
 
-      {/* Label */}
-      <Html position={[cx, -0.3, cz + d / 2 + 1.6]} center distanceFactor={22} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
-        <div
-          style={{
-            fontFamily: "var(--font-mono, ui-monospace)",
-            fontSize: 11,
-            fontWeight: active ? 700 : 500,
-            color: active ? "var(--color-primary, #e0894d)" : "var(--color-muted-foreground, #9ca3af)",
-            letterSpacing: "0.08em",
-            textTransform: "uppercase",
-            whiteSpace: "nowrap",
-            textShadow: "0 1px 4px rgba(0,0,0,0.7)",
-          }}
-        >
-          {stage.label}
-        </div>
-      </Html>
+      {/* Label removed for debug */}
     </group>
   );
 }
@@ -610,24 +594,35 @@ function BeltParticles() {
 /* ---------- Camera dolly (subtle drift) ---------- */
 
 function IsoRig() {
-  const camRef = useRef<THREE.OrthographicCamera>(null);
+  const { set, size } = useThree();
+  const camRef = useRef<THREE.OrthographicCamera | null>(null);
+  if (!camRef.current) {
+    camRef.current = new THREE.OrthographicCamera();
+  }
+  useEffect(() => {
+    const cam = camRef.current!;
+    const aspect = size.width / size.height;
+    // frustum sized to fit ~110 world units wide
+    const halfW = 55;
+    const halfH = halfW / aspect;
+    cam.left = -halfW;
+    cam.right = halfW;
+    cam.top = halfH;
+    cam.bottom = -halfH;
+    cam.near = -400;
+    cam.far = 800;
+    cam.position.set(120, 90, 120);
+    cam.lookAt(0, 2, 0);
+    cam.updateProjectionMatrix();
+    set({ camera: cam });
+  }, [set, size.width, size.height]);
   useFrame((s) => {
-    if (!camRef.current) return;
-    // subtle horizontal drift for parallax feel
+    const cam = camRef.current!;
     const t = s.clock.elapsedTime;
-    camRef.current.position.x = 60 + Math.sin(t * 0.15) * 1.5;
-    camRef.current.lookAt(0, 3, 0);
+    cam.position.x = 120 + Math.sin(t * 0.15) * 3;
+    cam.lookAt(0, 2, 0);
   });
-  return (
-    <OrthographicCamera
-      ref={camRef}
-      makeDefault
-      position={[60, 40, 60]}
-      zoom={13}
-      near={-200}
-      far={400}
-    />
-  );
+  return null;
 }
 
 /* ---------- Scene ---------- */
