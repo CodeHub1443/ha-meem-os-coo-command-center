@@ -633,6 +633,19 @@ function Scene({ activeStage, onSelect }: { activeStage: StageKey; onSelect: (k:
       <Ground m={materials} />
       <Belt m={materials} />
       <BeltParticles />
+      {/* DEBUG probe */}
+      <mesh position={[0, 5, 0]}>
+        <boxGeometry args={[20, 10, 20]} />
+        <meshBasicMaterial color="red" />
+      </mesh>
+      <mesh position={[45, 5, 0]}>
+        <boxGeometry args={[8, 10, 8]} />
+        <meshBasicMaterial color="lime" />
+      </mesh>
+      <mesh position={[-42, 5, 0]}>
+        <boxGeometry args={[8, 10, 8]} />
+        <meshBasicMaterial color="yellow" />
+      </mesh>
 
       {STAGES.map((s) => (
         <Building
