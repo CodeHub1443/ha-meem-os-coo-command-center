@@ -131,7 +131,23 @@ function Building({ stage, active, hovered, onSelect, onHover, materials }: {
         <meshStandardMaterial color={HEALTH_COLOR[stage.health]} emissive={HEALTH_COLOR[stage.health]} emissiveIntensity={0.6} />
       </mesh>
 
-      {/* Label removed for debug */}
+      {/* Label */}
+      <Html position={[cx, -0.3, cz + d / 2 + 1.6]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+        <div
+          style={{
+            fontFamily: "var(--font-mono, ui-monospace)",
+            fontSize: 11,
+            fontWeight: active ? 700 : 500,
+            color: active ? "var(--color-primary, #e0894d)" : "var(--color-muted-foreground, #9ca3af)",
+            letterSpacing: "0.08em",
+            textTransform: "uppercase",
+            whiteSpace: "nowrap",
+            textShadow: "0 1px 4px rgba(0,0,0,0.7)",
+          }}
+        >
+          {stage.label}
+        </div>
+      </Html>
     </group>
   );
 }
