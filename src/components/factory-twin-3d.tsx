@@ -1,6 +1,6 @@
-import { Suspense, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame, type ThreeEvent } from "@react-three/fiber";
-import { OrthographicCamera, Instances, Instance, RoundedBox, Html, ContactShadows } from "@react-three/drei";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import { Instances, Instance, RoundedBox, Html, ContactShadows } from "@react-three/drei";
 import * as THREE from "three";
 
 export type StageKey =
@@ -132,7 +132,7 @@ function Building({ stage, active, hovered, onSelect, onHover, materials }: {
       </mesh>
 
       {/* Label */}
-      <Html position={[cx, -0.3, cz + d / 2 + 1.6]} center distanceFactor={22} zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
+      <Html position={[cx, -0.3, cz + d / 2 + 1.6]} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}>
         <div
           style={{
             fontFamily: "var(--font-mono, ui-monospace)",
@@ -610,24 +610,13 @@ function BeltParticles() {
 /* ---------- Camera dolly (subtle drift) ---------- */
 
 function IsoRig() {
-  const camRef = useRef<THREE.OrthographicCamera>(null);
+  const { camera } = useThree();
   useFrame((s) => {
-    if (!camRef.current) return;
-    // subtle horizontal drift for parallax feel
     const t = s.clock.elapsedTime;
-    camRef.current.position.x = 60 + Math.sin(t * 0.15) * 1.5;
-    camRef.current.lookAt(0, 3, 0);
+    camera.position.x = 120 + Math.sin(t * 0.15) * 3;
+    camera.lookAt(0, 2, 0);
   });
-  return (
-    <OrthographicCamera
-      ref={camRef}
-      makeDefault
-      position={[60, 40, 60]}
-      zoom={13}
-      near={-200}
-      far={400}
-    />
-  );
+  return null;
 }
 
 /* ---------- Scene ---------- */
@@ -676,7 +665,7 @@ function Scene({ activeStage, onSelect }: { activeStage: StageKey; onSelect: (k:
       <ContactShadows position={[0, 0.03, 0]} opacity={0.55} scale={140} blur={2.4} far={20} />
 
       {/* Rim fog */}
-      <fog attach="fog" args={["#0b0d12", 60, 180]} />
+      <fog attach="fog" args={["#0b0d12", 180, 380]} />
     </>
   );
 }
@@ -689,6 +678,8 @@ export function FactoryTwin3D({ activeStage, onSelect }: { activeStage: StageKey
       <Canvas
         shadows
         dpr={[1, 2]}
+        orthographic
+        camera={{ position: [120, 90, 120], zoom: 12, near: 0.1, far: 1000 }}
         gl={{ antialias: true, powerPreference: "high-performance", alpha: true }}
         style={{ background: "linear-gradient(180deg, rgba(20,22,28,0) 0%, rgba(20,22,28,0.35) 100%)" }}
       >

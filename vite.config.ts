@@ -9,7 +9,12 @@ const stripTsdSourceForR3F = {
   transform(code: string, id: string) {
     if (!/factory-twin-3d|\.r3f\./.test(id)) return null;
     if (!code.includes("data-tsd-source")) return null;
-    return { code: code.replace(/\s+data-tsd-source="[^"]*"/g, ""), map: null };
+    const stripped = code
+      // JSX-source form: <mesh data-tsd-source="…">
+      .replace(/\s+data-tsd-source=(?:"[^"]*"|\{[^}]*\})/g, "")
+      // Compiled-object form: "data-tsd-source": "…", (may be followed by , or })
+      .replace(/["']data-tsd-source["']\s*:\s*(?:"[^"]*"|'[^']*'|`[^`]*`)\s*,?/g, "");
+    return { code: stripped, map: null };
   },
 };
 
