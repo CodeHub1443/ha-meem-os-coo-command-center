@@ -684,6 +684,8 @@ export function FactoryTwin3D({ activeStage, onSelect }: { activeStage: StageKey
       <Canvas
         shadows
         dpr={[1, 2]}
+        orthographic
+        camera={{ position: [120, 90, 120], zoom: 6, near: -400, far: 800, left: -110, right: 110, top: 30, bottom: -30 }}
         gl={{ antialias: true, powerPreference: "high-performance", alpha: true }}
         style={{ background: "linear-gradient(180deg, rgba(20,22,28,0) 0%, rgba(20,22,28,0.35) 100%)" }}
       >
