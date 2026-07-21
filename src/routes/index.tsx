@@ -1458,85 +1458,319 @@ function BottleneckEngine() {
 }
 
 /* ================================================================== */
-/* Production River                                                     */
+/* Order Flow Pipeline — live MES map of every buyer order              */
 /* ================================================================== */
 
+type FlowStatus = "done" | "ok" | "warn" | "crit" | "idle";
+type StageState = {
+  wip: number;          // bundles in stage (drives segment width)
+  thru: number;         // pcs / hr
+  cycle: number;        // minutes
+  delay: number;        // minutes
+  status: FlowStatus;
+  ai?: { note: string; rec: string; recovery: string; confidence: number };
+};
+type OrderRow = {
+  buyer: string;
+  order: string;
+  factory: string;
+  line: string;
+  supervisor: string;
+  operators: number;
+  bundles: number;
+  defect: number;
+  completion: number;
+  eta: string;
+  risk: FlowStatus;
+  stages: StageState[];
+};
+
+const STAGE_LABELS = ["Warehouse","Inspection","Cutting","Sewing","Washing","Finishing","Packing","C-TPAT"];
+
+const ORDERS: OrderRow[] = [
+  { buyer: "H&M", order: "48210", factory: "Apparel Village · Unit 3", line: "Line 7", supervisor: "R. Karim", operators: 62, bundles: 940, defect: 2.1, completion: 82, eta: "4h 18m", risk: "warn",
+    stages: [
+      { wip: 12, thru: 5200, cycle: 4, delay: 0, status: "done" },
+      { wip: 18, thru: 4900, cycle: 6, delay: 0, status: "done" },
+      { wip: 182, thru: 4820, cycle: 8, delay: 18, status: "ok" },
+      { wip: 340, thru: 1980, cycle: 22, delay: 42, status: "crit",
+        ai: { note: "Line 7 will saturate in 42 min.", rec: "Transfer 18 operators from Line 12.", recovery: "+6% throughput", confidence: 91 } },
+      { wip: 60, thru: 2200, cycle: 14, delay: 4, status: "ok" },
+      { wip: 44, thru: 3100, cycle: 9, delay: 0, status: "ok" },
+      { wip: 22, thru: 3600, cycle: 6, delay: 0, status: "idle" },
+      { wip: 10, thru: 4000, cycle: 3, delay: 0, status: "idle" },
+    ]},
+  { buyer: "Levi's", order: "77104", factory: "Denim Complex · Unit 1", line: "Line 3", supervisor: "S. Ahmed", operators: 54, bundles: 720, defect: 1.4, completion: 63, eta: "6h 02m", risk: "ok",
+    stages: [
+      { wip: 8, thru: 5000, cycle: 3, delay: 0, status: "done" },
+      { wip: 14, thru: 4700, cycle: 5, delay: 0, status: "done" },
+      { wip: 96, thru: 5100, cycle: 7, delay: 0, status: "ok" },
+      { wip: 140, thru: 3200, cycle: 12, delay: 6, status: "ok" },
+      { wip: 118, thru: 2900, cycle: 15, delay: 2, status: "ok" },
+      { wip: 34, thru: 3000, cycle: 8, delay: 0, status: "ok" },
+      { wip: 12, thru: 3400, cycle: 5, delay: 0, status: "idle" },
+      { wip: 4,  thru: 3800, cycle: 2, delay: 0, status: "idle" },
+    ]},
+  { buyer: "Gap", order: "22118", factory: "Apparel Village · Unit 2", line: "Line 5", supervisor: "N. Rahman", operators: 48, bundles: 610, defect: 3.6, completion: 41, eta: "9h 40m", risk: "warn",
+    stages: [
+      { wip: 22, thru: 4400, cycle: 5, delay: 0, status: "done" },
+      { wip: 210, thru: 2100, cycle: 18, delay: 34, status: "warn",
+        ai: { note: "Defect spike on roll batch B-88.", rec: "Isolate batch, add QA inspector.", recovery: "-1.4% defect", confidence: 88 } },
+      { wip: 148, thru: 3800, cycle: 9, delay: 8, status: "ok" },
+      { wip: 96, thru: 2800, cycle: 14, delay: 4, status: "ok" },
+      { wip: 20, thru: 2600, cycle: 10, delay: 0, status: "idle" },
+      { wip: 14, thru: 2900, cycle: 7, delay: 0, status: "idle" },
+      { wip: 6, thru: 3200, cycle: 4, delay: 0, status: "idle" },
+      { wip: 0, thru: 0, cycle: 0, delay: 0, status: "idle" },
+    ]},
+  { buyer: "Zara", order: "90441", factory: "Woven Division · Unit 4", line: "Line 2", supervisor: "F. Hossain", operators: 70, bundles: 1180, defect: 1.9, completion: 74, eta: "5h 26m", risk: "ok",
+    stages: [
+      { wip: 6, thru: 5400, cycle: 3, delay: 0, status: "done" },
+      { wip: 10, thru: 5200, cycle: 4, delay: 0, status: "done" },
+      { wip: 88, thru: 5300, cycle: 6, delay: 0, status: "done" },
+      { wip: 210, thru: 3400, cycle: 11, delay: 0, status: "ok" },
+      { wip: 140, thru: 3100, cycle: 13, delay: 0, status: "ok" },
+      { wip: 62, thru: 3300, cycle: 8, delay: 0, status: "ok" },
+      { wip: 18, thru: 3500, cycle: 5, delay: 0, status: "ok" },
+      { wip: 6, thru: 3900, cycle: 2, delay: 0, status: "idle" },
+    ]},
+  { buyer: "Uniqlo", order: "11290", factory: "Knit Division · Unit 1", line: "Line 9", supervisor: "T. Islam", operators: 58, bundles: 820, defect: 1.1, completion: 91, eta: "1h 52m", risk: "ok",
+    stages: [
+      { wip: 4, thru: 5600, cycle: 2, delay: 0, status: "done" },
+      { wip: 8, thru: 5500, cycle: 3, delay: 0, status: "done" },
+      { wip: 22, thru: 5400, cycle: 4, delay: 0, status: "done" },
+      { wip: 64, thru: 4200, cycle: 8, delay: 0, status: "done" },
+      { wip: 40, thru: 3800, cycle: 9, delay: 0, status: "ok" },
+      { wip: 96, thru: 3600, cycle: 7, delay: 0, status: "ok" },
+      { wip: 120, thru: 3900, cycle: 5, delay: 0, status: "ok" },
+      { wip: 26, thru: 4100, cycle: 3, delay: 0, status: "ok" },
+    ]},
+  { buyer: "M&S", order: "63019", factory: "Denim Complex · Unit 2", line: "Line 11", supervisor: "A. Chowdhury", operators: 44, bundles: 540, defect: 4.8, completion: 28, eta: "14h 20m", risk: "crit",
+    stages: [
+      { wip: 46, thru: 3200, cycle: 6, delay: 12, status: "warn" },
+      { wip: 320, thru: 900, cycle: 34, delay: 96, status: "crit",
+        ai: { note: "Fabric shade mismatch — 3 rolls held.", rec: "Escalate to sourcing; swap to reserve lot.", recovery: "-72 min", confidence: 82 } },
+      { wip: 40, thru: 2100, cycle: 12, delay: 6, status: "idle" },
+      { wip: 8, thru: 1800, cycle: 16, delay: 0, status: "idle" },
+      { wip: 0, thru: 0, cycle: 0, delay: 0, status: "idle" },
+      { wip: 0, thru: 0, cycle: 0, delay: 0, status: "idle" },
+      { wip: 0, thru: 0, cycle: 0, delay: 0, status: "idle" },
+      { wip: 0, thru: 0, cycle: 0, delay: 0, status: "idle" },
+    ]},
+];
+
+function statusColor(s: FlowStatus) {
+  if (s === "ok")   return "var(--color-ok)";
+  if (s === "warn") return "var(--color-warn)";
+  if (s === "crit") return "var(--color-crit)";
+  if (s === "done") return "var(--color-muted-foreground)";
+  return "var(--color-border)";
+}
+
 function ProductionRiver() {
-  const lanes = [
-    { name: "H&M · 48210",     speed: 22, tone: "warn" as const, w: 60 },
-    { name: "Levi's · 77104",  speed: 14, tone: "ok"   as const, w: 40 },
-    { name: "Gap · 22118",     speed: 18, tone: "ok"   as const, w: 52 },
-    { name: "Zara · 90441",    speed: 26, tone: "warn" as const, w: 30 },
-    { name: "Uniqlo · 11290",  speed: 12, tone: "ok"   as const, w: 68 },
-    { name: "M&S · 63019",     speed: 34, tone: "crit" as const, w: 22 },
-  ];
+  const [expanded, setExpanded] = useState<string | null>(null);
   return (
     <section className="relative overflow-hidden rounded-2xl border border-border bg-surface">
       <SectionHead
-        eyebrow="Live Production River"
-        title="Every order, flowing through the plant"
-        aside="Wider lanes = larger WIP · slower current = delay"
+        eyebrow="Order Flow · Live MES"
+        title="Every buyer order, moving through the plant"
+        aside="Segment width = WIP · packet speed = throughput · hover for detail"
       />
-      <div className="relative divide-y divide-border/70">
-        {lanes.map((l) => (
-          <RiverLane key={l.name} {...l} />
+      {/* stage header */}
+      <div className="hidden md:grid grid-cols-[180px_1fr_150px] items-center gap-4 border-b border-border/70 px-5 py-2 text-[10px] uppercase tracking-wider text-muted-foreground">
+        <span>Buyer · Order</span>
+        <div className="grid grid-cols-8 gap-px">
+          {STAGE_LABELS.map((s) => <span key={s} className="text-center">{s}</span>)}
+        </div>
+        <span className="text-right">Completion · ETA</span>
+      </div>
+      <div className="divide-y divide-border/70">
+        {ORDERS.map((o) => (
+          <OrderLane
+            key={o.order}
+            order={o}
+            expanded={expanded === o.order}
+            onToggle={() => setExpanded(expanded === o.order ? null : o.order)}
+          />
         ))}
       </div>
     </section>
   );
 }
 
-function RiverLane({ name, speed, tone, w: _w }:
-  { name: string; speed: number; tone: "ok" | "warn" | "crit"; w: number }) {
-  const color = tone === "ok" ? "var(--color-ok)" : tone === "warn" ? "var(--color-warn)" : "var(--color-crit)";
-  const kinds: Array<"roll" | "bundle" | "garment" | "carton" | "container"> =
-    ["roll", "bundle", "garment", "garment", "carton", "container"];
+function OrderLane({ order, expanded, onToggle }: { order: OrderRow; expanded: boolean; onToggle: () => void }) {
+  const [hover, setHover] = useState<number | null>(null);
+  const riskColor = statusColor(order.risk);
+  // segment widths: proportional to WIP with a floor so idle stages remain visible
+  const totalW = order.stages.reduce((s, st) => s + Math.max(0.6, st.wip / 40), 0);
   return (
-    <div className="relative h-16 overflow-hidden">
-      <div className="absolute inset-y-0 left-4 z-10 flex items-center gap-2 text-xs bg-gradient-to-r from-surface via-surface/90 to-transparent pr-6">
-        <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />
-        <span className="font-medium">{name}</span>
-      </div>
-      <div className="absolute inset-y-0 right-4 z-10 flex items-center font-mono text-[11px] text-muted-foreground tabular-nums bg-gradient-to-l from-surface via-surface/90 to-transparent pl-6">
-        {speed < 20 ? "flowing" : speed < 30 ? "slowing" : "blocked"} · {100 - speed}% pace
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-40 top-1/2 h-10 -translate-y-1/2 overflow-hidden">
-        <div className="absolute inset-y-0 flex items-center gap-7 animate-river" style={{ animationDuration: `${speed}s` }}>
-          {Array.from({ length: 28 }).map((_, i) => (
-            <FlowGlyph key={i} kind={kinds[i % kinds.length]} color={color} />
-          ))}
+    <div className="group">
+      <button
+        onClick={onToggle}
+        className="grid w-full grid-cols-[180px_1fr_150px] items-center gap-4 px-5 py-4 text-left hover:bg-surface-2/40"
+      >
+        {/* buyer */}
+        <div className="flex items-center gap-2 min-w-0">
+          <span className="h-2 w-2 rounded-full" style={{ background: riskColor, boxShadow: `0 0 10px ${riskColor}` }} />
+          <div className="min-w-0">
+            <div className="font-display text-sm font-semibold truncate">{order.buyer}</div>
+            <div className="font-mono text-[11px] text-muted-foreground">#{order.order}</div>
+          </div>
         </div>
-      </div>
+
+        {/* pipeline */}
+        <div className="relative flex h-11 items-stretch rounded-md border border-border/60 bg-surface-2/50 overflow-hidden">
+          {order.stages.map((st, i) => {
+            const flex = Math.max(0.6, st.wip / 40);
+            const c = statusColor(st.status);
+            const isBottleneck = st.status === "crit" || st.status === "warn";
+            return (
+              <div
+                key={i}
+                onMouseEnter={() => setHover(i)}
+                onMouseLeave={() => setHover(null)}
+                className="relative border-r border-border/60 last:border-r-0 overflow-hidden"
+                style={{ flex, background: `color-mix(in oklab, ${c} 12%, transparent)` }}
+              >
+                {/* top status bar */}
+                <div className="absolute inset-x-0 top-0 h-[2px]" style={{ background: c }} />
+                {/* AI pulse ring */}
+                {st.ai && (
+                  <div
+                    className="pointer-events-none absolute inset-0 animate-pulse-soft"
+                    style={{ boxShadow: `inset 0 0 0 1.5px color-mix(in oklab, ${c} 70%, transparent)` }}
+                  />
+                )}
+                {/* packets track */}
+                <PacketTrack status={st.status} wip={st.wip} color={c} />
+                {/* mini label */}
+                <div className="absolute inset-x-1 bottom-0.5 truncate text-center font-mono text-[9px] text-muted-foreground/80">
+                  {st.wip > 0 ? `${st.wip}` : "—"}
+                </div>
+                {/* hover popover */}
+                {hover === i && st.wip > 0 && (
+                  <div className="absolute left-1/2 top-full z-30 mt-2 w-56 -translate-x-1/2 rounded-lg border border-border bg-popover p-3 text-xs shadow-xl">
+                    <div className="mb-2 flex items-center justify-between">
+                      <span className="font-display font-semibold">{STAGE_LABELS[i]}</span>
+                      <span className="h-1.5 w-1.5 rounded-full" style={{ background: c }} />
+                    </div>
+                    <MiniRow k="WIP"        v={`${st.wip} bundles`} />
+                    <MiniRow k="Throughput" v={`${st.thru.toLocaleString()} pcs/hr`} />
+                    <MiniRow k="Cycle"      v={`${st.cycle} min`} />
+                    <MiniRow k="Delay"      v={st.delay > 0 ? `+${st.delay} min` : "on time"} />
+                    <MiniRow k="Status"     v={st.status.toUpperCase()} />
+                    {st.ai && (
+                      <div className="mt-2 rounded-md border border-accent/40 bg-accent/10 p-2 text-[11px] leading-snug">
+                        <div className="mb-0.5 font-medium text-accent-foreground/90">AI · {st.ai.confidence}% conf.</div>
+                        <div className="text-muted-foreground">{st.ai.note}</div>
+                        <div className="mt-1"><span className="text-muted-foreground">Rec: </span>{st.ai.rec}</div>
+                        <div className="text-[10px] text-muted-foreground">Recovery {st.ai.recovery}</div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {/* totalW invisibly consumed to satisfy TS */}
+          <span className="hidden">{totalW}</span>
+        </div>
+
+        {/* summary */}
+        <div className="flex flex-col items-end">
+          <div className="flex items-baseline gap-1">
+            <span className="font-mono text-lg tabular-nums">{order.completion}%</span>
+          </div>
+          <div className="mt-1 h-1 w-full max-w-[130px] overflow-hidden rounded-full bg-surface-3">
+            <div className="h-full rounded-full" style={{ width: `${order.completion}%`, background: riskColor }} />
+          </div>
+          <div className="mt-1 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span>ETA {order.eta}</span>
+            <span className="uppercase tracking-wide" style={{ color: riskColor }}>
+              {order.risk === "ok" ? "healthy" : order.risk === "warn" ? "at risk" : "critical"}
+            </span>
+          </div>
+        </div>
+      </button>
+
+      <AnimatePresence initial={false}>
+        {expanded && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25, ease: "easeInOut" }}
+            className="overflow-hidden border-t border-border/60 bg-surface-2/40"
+          >
+            <div className="grid grid-cols-2 gap-x-6 gap-y-3 px-5 py-4 text-xs md:grid-cols-4">
+              <DetailKV k="Factory"     v={order.factory} />
+              <DetailKV k="Line"        v={order.line} />
+              <DetailKV k="Supervisor"  v={order.supervisor} />
+              <DetailKV k="Operators"   v={`${order.operators}`} />
+              <DetailKV k="Bundles"     v={`${order.bundles}`} />
+              <DetailKV k="Defect rate" v={`${order.defect}%`} />
+              <DetailKV k="Machine util." v={`${72 + (order.completion % 20)}%`} />
+              <DetailKV k="Shipment ETA" v={order.eta} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
 
-function FlowGlyph({ kind, color }: { kind: "roll" | "bundle" | "garment" | "carton" | "container"; color: string }) {
+function PacketTrack({ status, wip, color }: { status: FlowStatus; wip: number; color: string }) {
+  if (wip === 0) return null;
+  const blocked = status === "crit";
+  const slow    = status === "warn";
+  // number of packets scales gently with WIP
+  const count = Math.min(6, Math.max(2, Math.round(wip / 40)));
+  const dur = blocked ? 0 : slow ? 14 : 6;
   return (
-    <svg width="30" height="22" viewBox="0 0 30 22" style={{ color }} className="shrink-0">
-      {kind === "roll" && (<>
-        <ellipse cx="12" cy="11" rx="10" ry="4.5" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        <line x1="2" y1="11" x2="22" y2="11" stroke="currentColor" strokeWidth="1" opacity="0.7" />
-        <ellipse cx="22" cy="11" rx="2.5" ry="4.5" fill="currentColor" opacity="0.35" />
-      </>)}
-      {kind === "bundle" && (<>
-        <rect x="3" y="6" width="22" height="11" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        <line x1="3" y1="11.5" x2="25" y2="11.5" stroke="currentColor" strokeWidth="0.8" />
-        <line x1="14" y1="6" x2="14" y2="17" stroke="currentColor" strokeWidth="0.8" />
-      </>)}
-      {kind === "garment" && (
-        <path d="M 4 6 L 10 3 L 15 8 L 20 3 L 26 6 L 24 20 L 6 20 Z" fill="none" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
-      )}
-      {kind === "carton" && (<>
-        <rect x="4" y="4" width="22" height="15" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        <line x1="15" y1="4" x2="15" y2="19" stroke="currentColor" strokeWidth="0.8" />
-      </>)}
-      {kind === "container" && (<>
-        <rect x="2" y="5" width="26" height="13" rx="1" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        {[7, 12, 17, 22].map((x) => <line key={x} x1={x} y1="5" x2={x} y2="18" stroke="currentColor" strokeWidth="0.7" />)}
-      </>)}
-    </svg>
+    <div className="pointer-events-none absolute inset-x-1 top-1/2 h-1.5 -translate-y-1/2">
+      {Array.from({ length: count }).map((_, i) => {
+        if (blocked) {
+          // queue — packets stack at the left edge
+          return (
+            <span
+              key={i}
+              className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full"
+              style={{ left: `${4 + i * 7}%`, background: color, boxShadow: `0 0 6px ${color}` }}
+            />
+          );
+        }
+        return (
+          <span
+            key={i}
+            className="absolute top-1/2 h-1.5 w-1.5 -translate-y-1/2 rounded-full animate-river"
+            style={{
+              background: color,
+              boxShadow: `0 0 6px ${color}`,
+              animationDuration: `${dur}s`,
+              animationDelay: `${-(i * dur) / count}s`,
+            }}
+          />
+        );
+      })}
+    </div>
+  );
+}
+
+function MiniRow({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex items-center justify-between py-0.5">
+      <span className="text-muted-foreground">{k}</span>
+      <span className="font-mono tabular-nums">{v}</span>
+    </div>
+  );
+}
+
+function DetailKV({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex flex-col">
+      <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{k}</span>
+      <span className="font-mono text-sm">{v}</span>
+    </div>
   );
 }
 
