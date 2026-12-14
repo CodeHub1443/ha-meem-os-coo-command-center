@@ -1,8 +1,11 @@
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig } from "vite";
+import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import viteReact from "@vitejs/plugin-react";
+import tailwindcss from "@tailwindcss/vite";
+import tsConfigPaths from "vite-tsconfig-paths";
+import { nitro } from "nitro/vite";
 
-// Strip Lovable devtools' `data-tsd-source` JSX attribute from R3F component files.
-// React-Three-Fiber's applyProps rejects unknown DOM-style attributes on three.js
-// objects ("Cannot set data-tsd-source"), breaking the 3D scene in dev.
+// Removes TanStack devtools' data-tsd-source attribute from react-three-fiber files.
 const stripTsdSourceForR3F = {
   name: "strip-tsd-source-r3f",
   enforce: "post" as const,
@@ -19,10 +22,13 @@ const stripTsdSourceForR3F = {
 };
 
 export default defineConfig({
-  tanstackStart: {
-    server: { entry: "server" },
-  },
-  vite: {
-    plugins: [stripTsdSourceForR3F],
-  },
+  plugins: [
+    tsConfigPaths({ projects: ["./tsconfig.json"] }),
+    tanstackStart({ server: { entry: "server" } }),
+    nitro({ preset: "vercel" }),
+    viteReact(),
+    tailwindcss(),
+    stripTsdSourceForR3F,
+  ],
+  resolve: { dedupe: ["react", "react-dom", "@tanstack/react-router", "@tanstack/react-start"] },
 });
